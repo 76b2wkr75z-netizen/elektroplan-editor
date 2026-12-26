@@ -1233,6 +1233,221 @@
     c.toBlob(b => b && downloadFile(`elektroplan-s${state.currentPage}.png`, b));
   });
 
+  function renderPdfBomPages(pdf, scope) {
+    const bom = getBomData(scope);
+    const reservePct = Math.round((state.reserveFactor - 1) * 100);
+    const ppm = state.scales[state.currentPage];
+    const scopeText = scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt';
+    const scaleText = ppm ? `${ppm.toFixed(1)} px/m` : 'nicht kalibriert';
+
+    pdf.addPage('a4', 'p');
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 36;
+    const contentW = pageW - margin * 2;
+    let y = margin;
+    let pageNum = 1;
+
+    const drawFooter = () => {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(`Elektroplan-Editor (EN 60617) · ${scopeText}`, margin, pageH - 18);
+      pdf.text(`Stückliste Seite ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' });
+    };
+
+    const ensureSpace = (needed = 24) => {
+      if (y + needed > pageH - margin - 14) {
+        drawFooter();
+        pdf.addPage('a4', 'p');
+        pageNum += 1;
+        y = margin;
+      }
+    };
+
+    const drawSectionTitle = (title) => {
+      ensureSpace(34);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(11);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(title, margin, y);
+      y += 14;
+    };
+
+    const drawTable = (columns, rows, totalsRow = null) => {
+      const lineH = 11.5;
+      const padY = 4;
+
+      const drawHeader = () => {
+        ensureSpace(24);
+        pdf.setFillColor(241, 245, 249);
+        pdf.rect(margin, y - 11, contentW, 18, 'F');
+        pdf.setDrawColor(203, 213, 225);
+        pdf.line(margin, y + 7, margin + contentW, y + 7);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(15, 23, 42);
+        columns.forEach(col => {
+          const x = col.align === 'right' ? col.x + col.w : col.x;
+          pdf.text(col.label, x, y, col.align === 'right' ? { align: 'right' } : undefined);
+        });
+        y += 16;
+      };
+
+      drawHeader();
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(30, 41, 59);
+
+      if (!rows.length) {
+        pdf.setTextColor(100, 116, 139);
+        pdf.text('Keine Einträge vorhanden.', margin, y);
+        y += 20;
+        return;
+      }
+
+      rows.forEach((row, idx) => {
+        const wrappedCells = columns.map((col, i) => {
+          const raw = String(row[i] ?? '');
+          return pdf.splitTextToSize(raw, Math.max(20, col.w - 4));
+        });
+        const maxLines = Math.max(...wrappedCells.map(lines => lines.length), 1);
+        const rowH = maxLines * lineH + padY;
+
+        if (y + rowH > pageH - margin - 14) {
+          drawFooter();
+          pdf.addPage('a4', 'p');
+          pageNum += 1;
+          y = margin;
+          drawHeader();
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(30, 41, 59);
+        }
+
+        if (idx % 2 === 1) {
+          pdf.setFillColor(248, 250, 252);
+          pdf.rect(margin, y - 9.5, contentW, rowH, 'F');
+        }
+
+        columns.forEach((col, i) => {
+          const lines = wrappedCells[i];
+          const x = col.align === 'right' ? col.x + col.w : col.x;
+          lines.forEach((line, lIdx) => {
+            pdf.text(line, x, y + lIdx * lineH, col.align === 'right' ? { align: 'right' } : undefined);
+          });
+        });
+
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(margin, y + rowH - 5, margin + contentW, y + rowH - 5);
+        y += rowH;
+      });
+
+      if (totalsRow) {
+        ensureSpace(22);
+        pdf.setFillColor(239, 246, 255);
+        pdf.rect(margin, y - 10, contentW, 18, 'F');
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(15, 23, 42);
+        columns.forEach((col, i) => {
+          const val = totalsRow[i];
+          if (val == null || val === '') return;
+          const x = col.align === 'right' ? col.x + col.w : col.x;
+          pdf.text(String(val), x, y + 1, col.align === 'right' ? { align: 'right' } : undefined);
+        });
+        y += 22;
+      } else {
+        y += 12;
+      }
+    };
+
+    // Titel & Meta
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(14.5);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y);
+    y += 15;
+
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(71, 85, 105);
+    const metaLines = pdf.splitTextToSize(
+      `Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`,
+      contentW
+    );
+    pdf.text(metaLines, margin, y);
+    y += metaLines.length * 12 + 12;
+
+    // 1. Symbole
+    drawSectionTitle('1. Symbole / Schalter / Geräte');
+    const symCols = [
+      { label: 'Code', x: margin, w: 54, align: 'left' },
+      { label: 'Bezeichnung', x: margin + 58, w: 222, align: 'left' },
+      { label: 'Kategorie', x: margin + 284, w: 165, align: 'left' },
+      { label: 'Anzahl', x: margin + 453, w: contentW - 453, align: 'right' },
+    ];
+    const symTotal = bom.symbols.reduce((acc, item) => acc + item.count, 0);
+    drawTable(
+      symCols,
+      bom.symbols.map(item => [item.code, item.name, item.cat, `${item.count}x`]),
+      ['', 'Summe Symbole', '', `${symTotal} Stk.`]
+    );
+
+    // 2. Trassen-Summen
+    drawSectionTitle('2. Leitungen / Trassen (Summen)');
+    const cabCols = [
+      { label: 'Leitungstyp', x: margin, w: 215, align: 'left' },
+      { label: 'Anzahl', x: margin + 219, w: 64, align: 'right' },
+      { label: 'Netto', x: margin + 291, w: 108, align: 'right' },
+      { label: `Mit +${reservePct}%`, x: margin + 407, w: contentW - 407, align: 'right' },
+    ];
+    let cabCountSum = 0;
+    let cabNetSum = 0;
+    let cabResSum = 0;
+    let cabHasM = false;
+    const cabRows = bom.cables.map(item => {
+      cabCountSum += item.count;
+      if (item.hasM) {
+        cabHasM = true;
+        cabNetSum += item.m;
+        cabResSum += item.m * state.reserveFactor;
+      }
+      return [
+        item.type,
+        `${item.count}x`,
+        item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`,
+        item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '–',
+      ];
+    });
+    drawTable(
+      cabCols,
+      cabRows,
+      cabRows.length ? [
+        'Gesamt Trassen',
+        `${cabCountSum}x`,
+        cabHasM ? `${cabNetSum.toFixed(2)} m` : '–',
+        cabHasM ? `${cabResSum.toFixed(2)} m` : '–',
+      ] : null
+    );
+
+    // 3. Einzelne Trassen
+    drawSectionTitle('3. Einzelne Trassen / Kreise');
+    const detCols = [
+      { label: 'S.', x: margin, w: 28, align: 'left' },
+      { label: 'Typ', x: margin + 32, w: 118, align: 'left' },
+      { label: 'Bezeichnung / Kreis', x: margin + 154, w: 175, align: 'left' },
+      { label: 'Netto', x: margin + 333, w: 92, align: 'right' },
+      { label: 'Reserve', x: margin + 429, w: contentW - 429, align: 'right' },
+    ];
+    drawTable(
+      detCols,
+      bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res])
+    );
+
+    drawFooter();
+  }
+
   document.getElementById('exportPdfBtn').addEventListener('click', async () => {
     const c = await buildCompositeCanvas(3000);
     const { jsPDF } = window.jspdf;
@@ -1246,135 +1461,7 @@
     const imgData = c.toDataURL('image/jpeg', 0.82);
     pdf.addImage(imgData, 'JPEG', 0, 0, c.width, c.height, undefined, 'FAST');
 
-    const bom = getBomData(state.countScope);
-    const reservePct = Math.round((state.reserveFactor - 1) * 100);
-    const ppm = state.scales[state.currentPage];
-    const scopeText = state.countScope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt';
-    const scaleText = ppm ? `${ppm.toFixed(1)} px/m` : 'nicht kalibriert';
-
-    pdf.addPage('a4', 'p');
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 36;
-    let y = margin;
-
-    const ensureSpace = (needed = 24) => {
-      if (y + needed > pageH - margin) {
-        pdf.addPage('a4', 'p');
-        y = margin;
-      }
-    };
-
-    const drawTableHeader = (cols, xPositions) => {
-      ensureSpace(22);
-      pdf.setFillColor(241, 245, 249);
-      pdf.rect(margin, y - 12, pageW - margin * 2, 18, 'F');
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(15, 23, 42);
-      cols.forEach((col, i) => pdf.text(col, xPositions[i], y));
-      y += 14;
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(30, 41, 59);
-    };
-
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(15);
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y);
-    y += 16;
-
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(9.5);
-    pdf.setTextColor(71, 85, 105);
-    pdf.text(
-      `Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`,
-      margin,
-      y
-    );
-    y += 22;
-
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(11.5);
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('1. Symbole / Schalter / Geräte', margin, y);
-    y += 16;
-
-    const symCols = ['Code', 'Bezeichnung', 'Kategorie', 'Anzahl'];
-    const symX = [margin, margin + 62, margin + 310, pageW - margin - 45];
-    drawTableHeader(symCols, symX);
-
-    if (!bom.symbols.length) {
-      pdf.text('Keine Symbole erfasst.', margin, y);
-      y += 18;
-    } else {
-      let symTotal = 0;
-      bom.symbols.forEach(item => {
-        ensureSpace(16);
-        symTotal += item.count;
-        pdf.text(String(item.code), symX[0], y);
-        pdf.text(String(item.name).slice(0, 42), symX[1], y);
-        pdf.text(String(item.cat).slice(0, 22), symX[2], y);
-        pdf.text(`${item.count}x`, symX[3], y);
-        y += 14;
-      });
-      y += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(`Summe Symbole: ${symTotal} Stück`, margin, y);
-      y += 22;
-    }
-
-    ensureSpace(40);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(11.5);
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('2. Leitungen / Trassen (Summen)', margin, y);
-    y += 16;
-
-    const cabCols = ['Leitungstyp', 'Anzahl', 'Netto', `Mit +${reservePct}%`];
-    const cabX = [margin, margin + 230, margin + 300, margin + 395];
-    drawTableHeader(cabCols, cabX);
-
-    if (!bom.cables.length) {
-      pdf.text('Keine Trassen erfasst.', margin, y);
-      y += 18;
-    } else {
-      bom.cables.forEach(item => {
-        ensureSpace(16);
-        const netStr = item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`;
-        const resStr = item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '-';
-        pdf.text(String(item.type), cabX[0], y);
-        pdf.text(`${item.count}x`, cabX[1], y);
-        pdf.text(netStr, cabX[2], y);
-        pdf.text(resStr, cabX[3], y);
-        y += 14;
-      });
-      y += 16;
-    }
-
-    if (bom.cableDetails.length) {
-      ensureSpace(40);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(11.5);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text('3. Einzelne Trassen / Kreise', margin, y);
-      y += 16;
-
-      const detCols = ['S.', 'Typ', 'Bezeichnung / Kreis', 'Netto', 'Reserve'];
-      const detX = [margin, margin + 32, margin + 155, margin + 330, margin + 415];
-      drawTableHeader(detCols, detX);
-
-      bom.cableDetails.forEach(d => {
-        ensureSpace(15);
-        pdf.text(String(d.page), detX[0], y);
-        pdf.text(String(d.type).slice(0, 20), detX[1], y);
-        pdf.text(String(d.label).slice(0, 28), detX[2], y);
-        pdf.text(d.net, detX[3], y);
-        pdf.text(d.res, detX[4], y);
-        y += 14;
-      });
-    }
-
+    renderPdfBomPages(pdf, state.countScope);
     pdf.save(`elektroplan-s${state.currentPage}-stueckliste.pdf`);
   });
 
