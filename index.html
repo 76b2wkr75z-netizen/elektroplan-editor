@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Elektroplan-Editor (EN 60617)</title>
+  <title>Elektroplan-Editor (EN 60617) – EFH Lubach</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -38,6 +38,16 @@
         linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
       background-size: 24px 24px;
+    }
+    /* Scroll- & Touch-Verhalten explizit freigeben */
+    #viewport {
+      overflow: auto;
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    #viewport.pan-active {
+      touch-action: none;
+      cursor: grabbing;
     }
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
@@ -82,7 +92,7 @@
       </div>
       <div class="leading-tight truncate">
         <div class="text-sm font-semibold text-white tracking-tight truncate">Elektroplan-Editor</div>
-        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617 · ÖVE/ÖNORM</div>
+        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617 · EFH Lubach, Axams</div>
       </div>
 
       <!-- PDF Upload & Demo -->
@@ -147,26 +157,34 @@
   <div class="flex-1 flex min-h-0 overflow-hidden">
 
     <!-- LEFT SIDEBAR: SYMBOL LIBRARY -->
-    <aside class="w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-20">
+    <aside class="w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-20">
       <div class="p-3 border-b border-slate-800 space-y-2">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Symbolbibliothek</h2>
-          <span class="text-[10px] font-mono text-slate-400">EN 60617</span>
+          <span id="symbolCountBadge" class="text-[10px] font-mono text-sky-300">0 Symbole</span>
         </div>
         <input
           id="symbolSearch"
           type="text"
-          placeholder="Symbol suchen (z. B. Schuko, LAN, KNX)..."
+          placeholder="Suche: 4-fach, WP, Wallbox, Loxone, LAN..."
           class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400"
         />
+        <!-- Schnellfilter -->
+        <div class="flex flex-wrap gap-1">
+          <button data-quick="" class="quick-filter-btn px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Alle</button>
+          <button data-quick="4-fach" class="quick-filter-btn px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30">4-/5-fach</button>
+          <button data-quick="400V" class="quick-filter-btn px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/30">400V / Technik</button>
+          <button data-quick="Loxone" class="quick-filter-btn px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30">Loxone</button>
+          <button data-quick="IP44" class="quick-filter-btn px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30">IP44/Außen</button>
+        </div>
         <div id="categoryTabs" class="flex flex-wrap gap-1"></div>
       </div>
 
       <div id="symbolList" class="flex-1 overflow-y-auto custom-scroll p-2.5 grid grid-cols-2 gap-2 content-start"></div>
     </aside>
 
-    <!-- CENTER CANVAS -->
-    <main id="viewport" class="flex-1 relative cad-grid-bg overflow-hidden">
+    <!-- CENTER CANVAS CONTAINER (echtes Scrollen + Ctrl/Meta-Zoom) -->
+    <div id="viewportWrapper" class="flex-1 relative cad-grid-bg min-w-0 min-h-0 flex flex-col">
       <!-- Drop overlay -->
       <div id="dropOverlay" class="hidden absolute inset-0 bg-sky-950/80 border-2 border-dashed border-sky-400 z-50 flex flex-col items-center justify-center pointer-events-none">
         <div class="text-lg font-semibold text-sky-200">PDF-Grundriss hier ablegen</div>
@@ -183,6 +201,7 @@
         <button id="snapToggleBtn" class="px-2 py-0.5 rounded text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40" title="Raster-Einrasten">
           Snap: AN
         </button>
+        <span class="hidden lg:inline text-[10px] text-slate-400 ml-1.5 font-mono">Wheel: Scroll · Strg+Wheel: Zoom</span>
       </div>
 
       <!-- Cable drawing helper bar -->
@@ -190,9 +209,11 @@
         <span class="text-amber-300 font-medium">Trasse zeichnen</span>
         <select id="cableTypeSelect" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-slate-100">
           <option value="NYM-J 3x1,5|#ef4444|solid">NYM-J 3x1,5 (Netz)</option>
-          <option value="NYM-J 5x2,5|#dc2626|solid">NYM-J 5x2,5 (Kraft/Wallbox)</option>
+          <option value="NYM-J 5x2,5|#dc2626|solid">NYM-J 5x2,5 (Kraft)</option>
+          <option value="NYM-J 5x10|#b91c1c|solid">NYM-J 5x10 (Wallbox 11kW)</option>
           <option value="CAT7 Duplex|#0ea5e9|dashed">CAT7 Duplex (LAN)</option>
-          <option value="KNX Bus|#22c55e|dotted">KNX / Busleitung</option>
+          <option value="Loxone Tree|#22c55e|dotted">Loxone Tree / Bus</option>
+          <option value="Leerrohr M32/M40|#64748b|dashed">Leerrohr M32/M40</option>
         </select>
         <button id="finishCableBtn" class="px-2 py-0.5 rounded bg-emerald-600 text-white font-medium">Fertig</button>
         <button id="cancelCableBtn" class="px-2 py-0.5 rounded bg-slate-700 text-slate-200">Abbrechen</button>
@@ -201,30 +222,31 @@
       <!-- Toast Message -->
       <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-slate-900 border border-sky-400/50 text-sky-200 text-xs font-medium shadow-xl"></div>
 
-      <!-- Stage Container -->
-      <div id="stageWrapper" class="w-full h-full flex items-center justify-center">
-        <div id="stage" class="relative shadow-2xl bg-white" style="transform-origin: 0 0;">
-          <canvas id="pdfCanvas" class="block"></canvas>
-          <svg id="planSvg" class="absolute inset-0 w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern id="svgSnapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                <circle cx="1" cy="1" r="0.7" fill="rgba(14,165,233,0.28)" />
-              </pattern>
-            </defs>
-            <g id="snapOverlay" style="display:none;">
-              <rect width="100%" height="100%" fill="url(#svgSnapGrid)" pointer-events="none" />
-            </g>
-            <g id="cablesLayer"></g>
-            <g id="cableDraftLayer"></g>
-            <g id="symbolsLayer"></g>
-          </svg>
+      <!-- Scrollable Viewport -->
+      <main id="viewport" class="flex-1 w-full h-full p-8">
+        <div id="stageSizer" class="inline-block relative">
+          <div id="stage" class="relative shadow-2xl bg-white" style="transform-origin: 0 0;">
+            <canvas id="pdfCanvas" class="block"></canvas>
+            <svg id="planSvg" class="absolute inset-0 w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="svgSnapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <circle cx="1" cy="1" r="0.7" fill="rgba(14,165,233,0.28)" />
+                </pattern>
+              </defs>
+              <g id="snapOverlay" style="display:none;">
+                <rect width="100%" height="100%" fill="url(#svgSnapGrid)" pointer-events="none" />
+              </g>
+              <g id="cablesLayer"></g>
+              <g id="cableDraftLayer"></g>
+              <g id="symbolsLayer"></g>
+            </svg>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
 
     <!-- RIGHT SIDEBAR: PROPERTIES, LAYERS & LEGEND -->
     <aside class="w-80 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 z-20">
-      <!-- Tabs -->
       <div class="grid grid-cols-3 border-b border-slate-800 text-xs font-medium">
         <button data-tab="props" class="panel-tab py-2.5 text-sky-300 border-b-2 border-sky-400 bg-slate-800/40">Eigenschaften</button>
         <button data-tab="layers" class="panel-tab py-2.5 text-slate-400 hover:text-slate-200">Layer</button>
@@ -240,11 +262,11 @@
 
           <div id="propsForm" class="hidden space-y-3">
             <div class="flex items-center justify-between bg-slate-800/70 rounded-lg px-3 py-2 border border-slate-700/70">
-              <div>
-                <div id="propSymbolName" class="text-xs font-semibold text-white"></div>
+              <div class="min-w-0 pr-2">
+                <div id="propSymbolName" class="text-xs font-semibold text-white truncate"></div>
                 <div id="propSymbolCode" class="text-[10px] font-mono text-sky-300"></div>
               </div>
-              <div id="propPreviewSvg" class="w-9 h-9 bg-white rounded p-1 text-slate-900"></div>
+              <div id="propPreviewSvg" class="w-9 h-9 bg-white rounded p-1 text-slate-900 shrink-0"></div>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
@@ -254,13 +276,13 @@
               </div>
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Stromkreis</label>
-                <input id="propCircuit" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="F1 / Loxone-I3" />
+                <input id="propCircuit" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="F1 / Tree-1" />
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Montagehöhe (m)</label>
+                <label class="block text-[11px] text-slate-400 mb-1">Montagehöhe</label>
                 <input id="propHeight" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="0,30 m" />
               </div>
               <div>
@@ -285,8 +307,8 @@
             </div>
 
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Notiz</label>
-              <textarea id="propNote" rows="2" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white" placeholder="z. B. IP44, Schalterdose tief"></textarea>
+              <label class="block text-[11px] text-slate-400 mb-1">Notiz / Zuleitung</label>
+              <textarea id="propNote" rows="2" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white" placeholder="z. B. 5x10 mm², IP44, Loxone Tree"></textarea>
             </div>
 
             <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -300,14 +322,13 @@
             </div>
           </div>
 
-          <!-- Shortcuts info -->
           <div class="border-t border-slate-800 pt-3 text-[11px] text-slate-400 space-y-1">
             <div class="font-semibold text-slate-300 mb-1">Tastenkürzel</div>
             <div class="flex justify-between"><span>Drehen</span><kbd class="font-mono text-slate-300">R</kbd></div>
             <div class="flex justify-between"><span>Löschen</span><kbd class="font-mono text-slate-300">Entf</kbd></div>
             <div class="flex justify-between"><span>Duplizieren</span><kbd class="font-mono text-slate-300">Strg+D</kbd></div>
             <div class="flex justify-between"><span>Undo / Redo</span><kbd class="font-mono text-slate-300">Strg+Z / Y</kbd></div>
-            <div class="flex justify-between"><span>Panning</span><kbd class="font-mono text-slate-300">Leertaste + Ziehen</kbd></div>
+            <div class="flex justify-between"><span>Zoom</span><kbd class="font-mono text-slate-300">Strg+Wheel</kbd></div>
           </div>
         </div>
 
@@ -354,171 +375,178 @@
   </div>
 
   <script>
-    // Configure PDF.js worker
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
     // =========================================================================
-    // 1. NORM-SYMBOLBIBLIOTHEK (ANGELEHNT AN EN 60617 / ÖVE-ÖNORM)
+    // 1. NORM-SYMBOLBIBLIOTHEK (EN 60617 + EFH LUBACH, AXAMS)
     // =========================================================================
     const SYMBOL_CATEGORIES = [
       'Alle',
       'Steckdosen',
-      'Schalter & Taster',
-      'Licht & Auslässe',
-      'Netzwerk & Smart Home',
-      'Sicherheit & Verteilung',
+      'Großgeräte & Technik',
+      'Beleuchtung',
+      'Loxone & Sensorik',
     ];
 
     const SYMBOLS = [
-      // Steckdosen
+      // 1. Steckdosen & Kombinationen
       {
-        id: 'schuko', name: 'Schuko-Steckdose', code: '60617-S01', category: 'Steckdosen', prefix: 'SD', height: '0,30 m',
-        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="30" stroke="currentColor" stroke-width="2.2"/>'
+        id: 'sd_einfach', name: 'Einfachsteckdose (230V)', code: '60617-S01', category: 'Steckdosen', prefix: 'SD', height: '0,30 m',
+        svg: '<circle cx="17" cy="20" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="25" y1="14" x2="34" y2="9" stroke="currentColor" stroke-width="2.2"/><line x1="25" y1="26" x2="34" y2="31" stroke="currentColor" stroke-width="2.2"/>'
       },
       {
-        id: 'doppel_sd', name: 'Doppelsteckdose', code: '60617-S02', category: 'Steckdosen', prefix: 'SD', height: '0,30 m',
-        svg: '<circle cx="15" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="27" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><line x1="15" y1="12" x2="27" y2="12" stroke="currentColor" stroke-width="2"/>'
+        id: 'sd_doppel', name: 'Doppelsteckdose (2×)', code: '60617-S02', category: 'Steckdosen', prefix: 'SD2', height: '0,30 m',
+        svg: '<circle cx="14" cy="20" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="27" cy="20" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="14" y1="12.5" x2="27" y2="12.5" stroke="currentColor" stroke-width="2"/>'
       },
       {
-        id: 'cee_16', name: 'CEE 16A / 32A', code: '60617-S05', category: 'Steckdosen', prefix: 'CEE', height: '1,20 m',
-        svg: '<polygon points="10,12 30,12 20,30" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="18" r="2.2" fill="currentColor"/>'
+        id: 'sd_dreifach', name: 'Dreifach-Steckdose (3×)', code: '60617-S03', category: 'Steckdosen', prefix: 'SD3', height: '1,15 m',
+        svg: '<rect x="5" y="12" width="30" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="20" r="3" fill="currentColor"/><circle cx="20" cy="20" r="3" fill="currentColor"/><circle cx="28" cy="20" r="3" fill="currentColor"/>'
       },
       {
-        id: 'sd_geschaltet', name: 'Steckdose geschaltet', code: '60617-S03', category: 'Steckdosen', prefix: 'SDS', height: '0,30 m',
-        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="11" y1="9" x2="29" y2="31" stroke="currentColor" stroke-width="2"/>'
+        id: 'sd_4fach', name: '4-fach Steckdosenkombination', code: '60617-S04', category: 'Steckdosen', prefix: 'SD4', height: '0,45 m',
+        svg: '<rect x="4" y="10" width="32" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" font-size="10" font-weight="bold" font-family="monospace" fill="currentColor">4×SD</text>'
       },
       {
-        id: 'boden_sd', name: 'Bodensteckdose', code: '60617-S06', category: 'Steckdosen', prefix: 'BSD', height: '0,00 m',
-        svg: '<rect x="9" y="10" width="22" height="20" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="2"/>'
+        id: 'sd_5fach', name: '5-fach Steckdosenkombination', code: '60617-S05', category: 'Steckdosen', prefix: 'SD5', height: '0,45 m',
+        svg: '<rect x="4" y="10" width="32" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" font-size="10" font-weight="bold" font-family="monospace" fill="currentColor">5×SD</text>'
+      },
+      {
+        id: 'sd_schaltbar', name: 'Schaltbare Steckdose (Loxone)', code: '60617-S06', category: 'Steckdosen', prefix: 'SDS', height: '0,30 m',
+        svg: '<circle cx="19" cy="20" r="9.5" fill="none" stroke="currentColor" stroke-width="2.1"/><line x1="27" y1="14" x2="35" y2="9" stroke="currentColor" stroke-width="2"/><line x1="10" y1="9" x2="29" y2="31" stroke="currentColor" stroke-width="2.2"/>'
+      },
+      {
+        id: 'sd_usbc', name: 'Steckdose USB-C / PD (15–65 W)', code: '60617-USB', category: 'Steckdosen', prefix: 'USB', height: '0,30 m',
+        svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">USB-C</text>'
+      },
+      {
+        id: 'sd_aussen_ip44', name: 'Außensteckdose IP44/IP54', code: '60617-IP44', category: 'Steckdosen', prefix: 'SDA', height: '0,50 m',
+        svg: '<circle cx="19" cy="20" r="9.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 10 L28 30" stroke="currentColor" stroke-width="1.8"/><text x="20" y="37" text-anchor="middle" font-size="7" font-family="monospace" fill="currentColor">IP44</text>'
       },
 
-      // Schalter & Taster
+      // 2. Großgeräte & Haustechnik
       {
-        id: 'aus_schalter', name: 'Ausschalter (1-polig)', code: '60617-07-02', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
-        svg: '<circle cx="14" cy="24" r="4" fill="currentColor"/><line x1="14" y1="24" x2="30" y2="11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'
+        id: 'wm', name: 'Waschmaschine (WM)', code: '60617-WM', category: 'Großgeräte & Technik', prefix: 'WM', height: '0,85 m',
+        svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="21" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="11" y1="12" x2="29" y2="12" stroke="currentColor" stroke-width="2"/>'
       },
       {
-        id: 'serien_schalter', name: 'Serienschalter', code: '60617-07-04', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
-        svg: '<circle cx="13" cy="25" r="3.5" fill="currentColor"/><line x1="13" y1="25" x2="25" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="13" y1="25" x2="33" y2="18" stroke="currentColor" stroke-width="2.2"/>'
+        id: 'tr', name: 'Trockner (TR)', code: '60617-TR', category: 'Großgeräte & Technik', prefix: 'TR', height: '0,85 m',
+        svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="21" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 21 Q20 17 24 21 T32 21" fill="none" stroke="currentColor" stroke-width="1.6" clip-path="inset(0)"/>'
       },
       {
-        id: 'wechsel_schalter', name: 'Wechselschalter', code: '60617-07-05', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
-        svg: '<circle cx="12" cy="20" r="3.5" fill="currentColor"/><line x1="12" y1="20" x2="31" y2="11" stroke="currentColor" stroke-width="2.2"/><circle cx="31" cy="29" r="3" fill="none" stroke="currentColor" stroke-width="2"/>'
+        id: 'gefriertruhe', name: 'Gefriertruhe (Notstrom)', code: '60617-GT', category: 'Großgeräte & Technik', prefix: 'GT', height: '0,85 m',
+        svg: '<rect x="6" y="10" width="28" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="9" font-weight="bold" font-family="monospace" fill="currentColor">❄/⚡</text>'
       },
       {
-        id: 'kreuz_schalter', name: 'Kreuzschalter', code: '60617-07-06', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
-        svg: '<line x1="10" y1="10" x2="30" y2="30" stroke="currentColor" stroke-width="2.2"/><line x1="30" y1="10" x2="10" y2="30" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>'
+        id: 'wp_400v', name: 'Wärmepumpe (400V)', code: '60617-WP', category: 'Großgeräte & Technik', prefix: 'WP', height: 'Boden',
+        svg: '<rect x="6" y="8" width="28" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="20" text-anchor="middle" font-size="9.5" font-weight="bold" font-family="monospace" fill="currentColor">WP</text><text x="20" y="29" text-anchor="middle" font-size="7" font-family="monospace" fill="currentColor">400V</text>'
       },
       {
-        id: 'taster', name: 'Taster', code: '60617-07-11', category: 'Schalter & Taster', prefix: 'T', height: '1,05 m',
-        svg: '<circle cx="13" cy="24" r="3.5" fill="currentColor"/><line x1="13" y1="24" x2="28" y2="12" stroke="currentColor" stroke-width="2.2"/><path d="M18 11 L24 17" stroke="currentColor" stroke-width="1.8"/>'
+        id: 'kwl', name: 'KWL / Komfortlüftung', code: '60617-KWL', category: 'Großgeräte & Technik', prefix: 'KWL', height: 'Decke',
+        svg: '<rect x="6" y="9" width="28" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M11 20 H29 M25 16 L29 20 L25 24" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="15" text-anchor="middle" font-size="6.8" font-family="monospace" fill="currentColor">CO₂</text>'
       },
       {
-        id: 'jalousie_taster', name: 'Jalousietaster', code: '60617-07-14', category: 'Schalter & Taster', prefix: 'JT', height: '1,05 m',
-        svg: '<rect x="9" y="9" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 13 L15 19 H25 Z" fill="currentColor"/><path d="M20 27 L15 21 H25 Z" fill="currentColor"/>'
+        id: 'wallbox_11kw', name: 'Wallbox (11 kW / 5×10)', code: '60617-EV', category: 'Großgeräte & Technik', prefix: 'WB', height: '1,20 m',
+        svg: '<rect x="8" y="7" width="24" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="20" text-anchor="middle" font-size="9" font-weight="bold" font-family="monospace" fill="currentColor">EV</text><text x="20" y="29" text-anchor="middle" font-size="7" font-family="monospace" fill="currentColor">11kW</text>'
       },
       {
-        id: 'praesenz_melder', name: 'Präsenz-/Bewegungsmelder', code: '60617-07-21', category: 'Schalter & Taster', prefix: 'BM', height: '2,20 m',
+        id: 'pv_wr', name: 'PV / Wechselrichter (23 kWp)', code: '60617-PV', category: 'Großgeräte & Technik', prefix: 'PV', height: '1,60 m',
+        svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M11 25 Q15.5 14 20 20 T29 15" fill="none" stroke="currentColor" stroke-width="2.1"/>'
+      },
+      {
+        id: 'jacuzzi_400v', name: 'Jacuzzi / Drehstrom (400V)', code: '60617-JC', category: 'Großgeräte & Technik', prefix: 'JC', height: '0,60 m',
+        svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23" text-anchor="middle" font-size="8" font-weight="bold" font-family="monospace" fill="currentColor">400V</text>'
+      },
+      {
+        id: 'heizstrahler', name: 'Heizstrahler (Laube)', code: '60617-HS', category: 'Großgeräte & Technik', prefix: 'HS', height: '2,30 m',
+        svg: '<rect x="6" y="14" width="28" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10 V13 M20 9 V13 M28 10 V13" stroke="currentColor" stroke-width="2"/>'
+      },
+
+      // 3. Beleuchtung (Loxone Tree / 24V / IP)
+      {
+        id: 'spot_deep', name: 'Einbauspot (DEEP Loxone)', code: '60617-SP', category: 'Beleuchtung', prefix: 'SP', height: 'Decke',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="4" fill="currentColor"/>'
+      },
+      {
+        id: 'spot_ip44', name: 'IP44/IP65 Spot (Bad/Außen)', code: '60617-SP-IP', category: 'Beleuchtung', prefix: 'SPIP', height: 'Decke',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/><text x="20" y="37" text-anchor="middle" font-size="6.8" font-family="monospace" fill="currentColor">IP65</text>'
+      },
+      {
+        id: 'pendel', name: 'Pendelleuchte (Esstisch)', code: '60617-PL', category: 'Beleuchtung', prefix: 'PL', height: 'Decke',
+        svg: '<circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="12" x2="28" y2="28" stroke="currentColor" stroke-width="2"/><line x1="28" y1="12" x2="12" y2="28" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'wand_updown', name: 'Wandleuchte Up-/Down', code: '60617-WL', category: 'Beleuchtung', prefix: 'WL', height: '1,50 m',
+        svg: '<line x1="9" y1="20" x2="17" y2="20" stroke="currentColor" stroke-width="2.4"/><rect x="17" y="12" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M23 12 V7 M23 28 V33" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'led_profil', name: 'LED-Streifen / Aluprofil 24V', code: '60617-LED', category: 'Beleuchtung', prefix: 'LED', height: '24V DC',
+        svg: '<rect x="5" y="15" width="30" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="9" y1="20" x2="31" y2="20" stroke="currentColor" stroke-width="2" stroke-dasharray="4 2"/>'
+      },
+
+      // 4. Loxone, Sensorik & Infrastruktur
+      {
+        id: 'loxone_taster', name: 'Loxone Taster (Tree, 1,15 m)', code: '60617-LX-T', category: 'Loxone & Sensorik', prefix: 'LT', height: '1,15 m',
+        svg: '<rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">LX</text>'
+      },
+      {
+        id: 'praesenz', name: 'Präsenz- / Bewegungsmelder', code: '60617-BM', category: 'Loxone & Sensorik', prefix: 'BM', height: '2,20 m',
         svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 20 Q20 10 27 20" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="24" r="2.5" fill="currentColor"/>'
       },
-
-      // Licht & Auslässe
       {
-        id: 'decken_auslass', name: 'Deckenauslass', code: '60617-11-01', category: 'Licht & Auslässe', prefix: 'L', height: '2,50 m',
-        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="12" x2="28" y2="28" stroke="currentColor" stroke-width="2.2"/><line x1="28" y1="12" x2="12" y2="28" stroke="currentColor" stroke-width="2.2"/>'
+        id: 'reed_kontakt', name: 'Fenster-/Türkontakt (Reed)', code: '60617-RK', category: 'Loxone & Sensorik', prefix: 'RK', height: 'Rahmen',
+        svg: '<rect x="7" y="14" width="26" height="12" fill="none" stroke="currentColor" stroke-width="2"/><line x1="20" y1="14" x2="20" y2="26" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/>'
       },
       {
-        id: 'wand_leuchte', name: 'Wandleuchte', code: '60617-11-03', category: 'Licht & Auslässe', prefix: 'WL', height: '1,80 m',
-        svg: '<line x1="9" y1="20" x2="17" y2="20" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="18" y1="14" x2="30" y2="26" stroke="currentColor" stroke-width="1.8"/>'
+        id: 'duplex_lan', name: 'Duplex-LAN (2× Cat.7)', code: '60617-LAN2', category: 'Loxone & Sensorik', prefix: 'LAN', height: '0,30 m',
+        svg: '<polygon points="20,7 34,20 20,33 6,20" fill="none" stroke="currentColor" stroke-width="2.1"/><text x="20" y="23" text-anchor="middle" font-size="7.5" font-weight="bold" font-family="monospace" fill="currentColor">2×CAT7</text>'
       },
       {
-        id: 'einbau_spot', name: 'Einbauspot', code: '60617-11-05', category: 'Licht & Auslässe', prefix: 'SP', height: '2,50 m',
-        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/>'
+        id: 'wifi_ap', name: 'WLAN Access Point', code: '60617-AP', category: 'Loxone & Sensorik', prefix: 'AP', height: 'Decke',
+        svg: '<circle cx="20" cy="25" r="3" fill="currentColor"/><path d="M13 20 Q20 13 27 20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 15 Q20 5 31 15" fill="none" stroke="currentColor" stroke-width="2"/>'
       },
       {
-        id: 'led_band', name: 'LED-Band / Lichtleiste', code: '60617-11-08', category: 'Licht & Auslässe', prefix: 'LED', height: '2,40 m',
-        svg: '<rect x="6" y="15" width="28" height="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="15" x2="28" y2="25" stroke="currentColor" stroke-width="1.8"/>'
+        id: 'leerrohr_m32', name: 'Leerrohr M32/M40 / Steigzone', code: '60617-LR', category: 'Loxone & Sensorik', prefix: 'LR', height: 'Steig',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="5 3"/><text x="20" y="23" text-anchor="middle" font-size="7.5" font-weight="bold" font-family="monospace" fill="currentColor">M40</text>'
       },
       {
-        id: 'aussen_leuchte', name: 'Außenleuchte', code: '60617-11-10', category: 'Licht & Auslässe', prefix: 'AL', height: '2,20 m',
-        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="12" x2="28" y2="28" stroke="currentColor" stroke-width="2"/><line x1="28" y1="12" x2="12" y2="28" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="currentColor"/>'
-      },
-
-      // Netzwerk & Smart Home
-      {
-        id: 'lan_doppeldose', name: 'LAN / RJ45 Doppeldose', code: '60617-10-02', category: 'Netzwerk & Smart Home', prefix: 'LAN', height: '0,30 m',
-        svg: '<polygon points="20,8 33,20 20,32 7,20" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="9" font-family="monospace" fill="currentColor">LAN</text>'
-      },
-      {
-        id: 'sat_koax', name: 'SAT / Koax-Dose', code: '60617-10-05', category: 'Netzwerk & Smart Home', prefix: 'SAT', height: '0,30 m',
-        svg: '<polygon points="20,8 33,20 20,32 7,20" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/>'
-      },
-      {
-        id: 'lautsprecher', name: 'Lautsprecher', code: '60617-09-01', category: 'Netzwerk & Smart Home', prefix: 'LS', height: '2,10 m',
-        svg: '<polygon points="10,15 18,15 27,9 27,31 18,25 10,25" fill="none" stroke="currentColor" stroke-width="2.2"/>'
-      },
-      {
-        id: 'knx_taster', name: 'KNX / Loxone Taster', code: '60617-SH-01', category: 'Netzwerk & Smart Home', prefix: 'SH', height: '1,05 m',
-        svg: '<rect x="9" y="9" width="22" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">KNX</text>'
-      },
-      {
-        id: 'tuer_sprechanlage', name: 'Türsprechanlage', code: '60617-SH-04', category: 'Netzwerk & Smart Home', prefix: 'TSA', height: '1,45 m',
-        svg: '<rect x="10" y="8" width="20" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="15" r="3" fill="currentColor"/><line x1="15" y1="23" x2="25" y2="23" stroke="currentColor" stroke-width="2"/><line x1="15" y1="27" x2="25" y2="27" stroke="currentColor" stroke-width="2"/>'
-      },
-
-      // Sicherheit & Verteilung
-      {
-        id: 'rauchmelder', name: 'Rauchwarnmelder', code: '60617-SI-01', category: 'Sicherheit & Verteilung', prefix: 'RWM', height: 'Decke',
-        svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 8 V12 M20 28 V32 M8 20 H12 M28 20 H32" stroke="currentColor" stroke-width="1.8"/>'
-      },
-      {
-        id: 'unterverteilung', name: 'Unterverteilung / Zählerkasten', code: '60617-05-01', category: 'Sicherheit & Verteilung', prefix: 'UV', height: '1,50 m',
-        svg: '<rect x="8" y="8" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4"/><line x1="8" y1="32" x2="32" y2="8" stroke="currentColor" stroke-width="2"/>'
-      },
-      {
-        id: 'fi_ls_hinweis', name: 'FI/LS-Hinweis', code: '60617-07-30', category: 'Sicherheit & Verteilung', prefix: 'RCD', height: 'Info',
-        svg: '<rect x="7" y="11" width="26" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">FI/LS</text>'
-      },
-      {
-        id: 'wallbox', name: 'E-Auto Wallbox', code: '60617-EV-01', category: 'Sicherheit & Verteilung', prefix: 'WB', height: '1,20 m',
-        svg: '<rect x="9" y="8" width="22" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="9.5" font-weight="bold" font-family="monospace" fill="currentColor">EV</text>'
+        id: 'revisionsklappe', name: 'Revisionsklappe (30×30 cm)', code: '60617-REV', category: 'Loxone & Sensorik', prefix: 'REV', height: 'Decke',
+        svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="12" y="12" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>'
       },
     ];
 
     // =========================================================================
     // 2. APP STATE & HISTORY
     // =========================================================================
+    const MIN_ZOOM = 0.25;
+    const MAX_ZOOM = 4.0;
+
     const state = {
       activeCategory: 'Alle',
       searchQuery: '',
-      selectedSymbolId: 'schuko',
-      tool: 'select', // select | place | cable | pan
+      quickFilter: '',
+      selectedSymbolId: 'sd_einfach',
+      tool: 'select',
       snapEnabled: true,
       snapSize: 20,
 
-      // PDF & Stage
       pdfDoc: null,
       currentPage: 1,
       totalPages: 1,
-      baseWidth: 1122,
-      baseHeight: 794,
+      baseWidth: 1200,
+      baseHeight: 820,
       zoom: 1,
-      panX: 0,
-      panY: 0,
       isDemoPlan: false,
 
-      // Layers
       pdfOpacity: 1,
       showSymbols: true,
       showCables: true,
       showLabels: true,
 
-      // Items
-      items: [], // { uid, symbolId, x, y, rotation, scale, label, circuit, height, note, showLabel }
-      cables: [], // { id, points: [{x,y}], type, color, dash }
+      items: [],
+      cables: [],
       draftCable: null,
 
       selectedUid: null,
@@ -526,7 +554,6 @@
       historyIndex: -1,
     };
 
-    // DOM refs
     const pdfCanvas = document.getElementById('pdfCanvas');
     const planSvg = document.getElementById('planSvg');
     const symbolsLayer = document.getElementById('symbolsLayer');
@@ -534,7 +561,12 @@
     const cableDraftLayer = document.getElementById('cableDraftLayer');
     const snapOverlay = document.getElementById('snapOverlay');
     const stage = document.getElementById('stage');
+    const stageSizer = document.getElementById('stageSizer');
     const viewport = document.getElementById('viewport');
+
+    function clampZoom(z) {
+      return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -608,7 +640,7 @@
     async function renderPdfPage(pageNum) {
       if (!state.pdfDoc) return;
       const page = await state.pdfDoc.getPage(pageNum);
-      const scale = 2.0; // Hohe DPI/Scale
+      const scale = 1.75;
       const viewportObj = page.getViewport({ scale });
       pdfCanvas.width = viewportObj.width;
       pdfCanvas.height = viewportObj.height;
@@ -620,8 +652,10 @@
       planSvg.setAttribute('viewBox', `0 0 ${state.baseWidth} ${state.baseHeight}`);
 
       const ctx = pdfCanvas.getContext('2d');
+      ctx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
       ctx.globalAlpha = state.pdfOpacity;
       await page.render({ canvasContext: ctx, viewport: viewportObj }).promise;
+      applyStageTransform();
       document.getElementById('pageInfo').textContent = `${pageNum} / ${state.totalPages}`;
     }
 
@@ -644,12 +678,10 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
 
-      // Außenwände & Raumaufteilung
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 8;
       ctx.strokeRect(80, 70, 1040, 680);
 
-      // Innenwände
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(560, 70); ctx.lineTo(560, 420);
@@ -659,13 +691,12 @@
       ctx.moveTo(740, 420); ctx.lineTo(740, 750);
       ctx.stroke();
 
-      // Raumbezeichnungen
       ctx.fillStyle = '#475569';
       ctx.font = '600 18px Inter, sans-serif';
-      ctx.fillText('WOHNEN / ESSEN (38,4 m²)', 130, 125);
-      ctx.fillText('KÜCHE (14,2 m²)', 600, 125);
-      ctx.fillText('SCHLAFEN (18,6 m²)', 130, 470);
-      ctx.fillText('BAD / WC (8,5 m²)', 780, 470);
+      ctx.fillText('WOHNEN / ESSEN (EFH Lubach)', 130, 125);
+      ctx.fillText('KÜCHE', 600, 125);
+      ctx.fillText('SCHLAFEN / BÜRO', 130, 470);
+      ctx.fillText('BAD / TECHNIK', 780, 470);
       ctx.restore();
 
       fitToScreen();
@@ -673,20 +704,24 @@
     }
 
     function applyStageTransform() {
-      stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      state.zoom = clampZoom(state.zoom);
+      stage.style.transform = `scale(${state.zoom})`;
+      // stageSizer exakt auf skalierte Größe setzen, damit native Scrollbalken greifen
+      stageSizer.style.width = `${Math.round(state.baseWidth * state.zoom)}px`;
+      stageSizer.style.height = `${Math.round(state.baseHeight * state.zoom)}px`;
       document.getElementById('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
       pdfCanvas.style.opacity = state.pdfOpacity;
     }
 
     function fitToScreen() {
       const rect = viewport.getBoundingClientRect();
-      const pad = 48;
+      const pad = 64;
       const scaleX = (rect.width - pad) / state.baseWidth;
       const scaleY = (rect.height - pad) / state.baseHeight;
-      state.zoom = Math.max(0.2, Math.min(2.5, Math.min(scaleX, scaleY)));
-      state.panX = (rect.width - state.baseWidth * state.zoom) / 2;
-      state.panY = (rect.height - state.baseHeight * state.zoom) / 2;
+      state.zoom = clampZoom(Math.min(scaleX, scaleY));
       applyStageTransform();
+      viewport.scrollLeft = 0;
+      viewport.scrollTop = 0;
     }
 
     function clientToStage(clientX, clientY) {
@@ -727,13 +762,19 @@
     function renderSymbolList() {
       const container = document.getElementById('symbolList');
       const q = state.searchQuery.trim().toLowerCase();
+      const qf = state.quickFilter.trim().toLowerCase();
+
       const filtered = SYMBOLS.filter(s => {
         const matchCat = state.activeCategory === 'Alle' || s.category === state.activeCategory;
-        const matchQ = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.prefix.toLowerCase().includes(q);
-        return matchCat && matchQ;
+        const haystack = `${s.name} ${s.code} ${s.prefix} ${s.height} ${s.category}`.toLowerCase();
+        const matchQ = !q || haystack.includes(q);
+        const matchQf = !qf || haystack.includes(qf);
+        return matchCat && matchQ && matchQf;
       });
 
+      document.getElementById('symbolCountBadge').textContent = `${filtered.length} Symbole`;
       container.innerHTML = '';
+
       filtered.forEach(sym => {
         const card = document.createElement('button');
         card.type = 'button';
@@ -744,7 +785,7 @@
         card.innerHTML = `
           <svg viewBox="0 0 40 40" class="w-9 h-9 text-sky-200 mb-1">${sym.svg}</svg>
           <span class="text-[11px] font-medium text-slate-200 leading-tight line-clamp-2">${sym.name}</span>
-          <span class="text-[9px] font-mono text-slate-400 mt-0.5">${sym.prefix}</span>
+          <span class="text-[9px] font-mono text-slate-400 mt-0.5">${sym.prefix} · ${sym.height}</span>
         `;
         card.addEventListener('click', () => {
           state.selectedSymbolId = sym.id;
@@ -813,7 +854,6 @@
         cablesLayer.appendChild(poly);
       });
 
-      // Draft cable
       cableDraftLayer.innerHTML = '';
       if (state.draftCable && state.draftCable.points.length > 0) {
         const pts = state.draftCable.points.map(p => `${p.x},${p.y}`).join(' ');
@@ -841,7 +881,6 @@
         g.setAttribute('transform', `translate(${item.x}, ${item.y})`);
         g.dataset.uid = item.uid;
 
-        // Selection ring
         const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         ring.setAttribute('class', 'selection-ring');
         ring.setAttribute('r', 26 * item.scale);
@@ -851,14 +890,12 @@
         ring.setAttribute('stroke-dasharray', '5 3');
         g.appendChild(ring);
 
-        // Rotated symbol body
         const body = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         body.setAttribute('transform', `rotate(${item.rotation}) scale(${item.scale}) translate(-20, -20)`);
         body.setAttribute('color', '#0f172a');
-        body.innerHTML = `<rect x="0" y="0" width="40" height="40" fill="rgba(255,255,255,0.85)" rx="4"/>${sym.svg}`;
+        body.innerHTML = `<rect x="0" y="0" width="40" height="40" fill="rgba(255,255,255,0.88)" rx="4"/>${sym.svg}`;
         g.appendChild(body);
 
-        // Label
         if (state.showLabels && item.showLabel && (item.label || item.circuit)) {
           const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
           text.setAttribute('x', 0);
@@ -875,7 +912,6 @@
           g.appendChild(text);
         }
 
-        // Drag start on symbol
         g.addEventListener('mousedown', e => {
           if (state.tool === 'pan' || e.button !== 0) return;
           e.stopPropagation();
@@ -1058,7 +1094,7 @@
     }
 
     // =========================================================================
-    // 7. TOOLS, PAN, ZOOM & DRAG/DROP
+    // 7. TOOLS, SCROLL-PAN, CTRL+WHEEL ZOOM & DRAG/DROP
     // =========================================================================
     function setTool(tool) {
       state.tool = tool;
@@ -1080,13 +1116,19 @@
 
     let spacePan = false;
     let isPanning = false;
-    let panStart = { x: 0, y: 0 };
+    let panStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
 
     viewport.addEventListener('mousedown', e => {
       if (e.button === 1 || state.tool === 'pan' || spacePan) {
         isPanning = true;
-        panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
-        viewport.style.cursor = 'grabbing';
+        panStart = {
+          x: e.clientX,
+          y: e.clientY,
+          scrollLeft: viewport.scrollLeft,
+          scrollTop: viewport.scrollTop,
+        };
+        viewport.classList.add('pan-active');
+        e.preventDefault();
         return;
       }
 
@@ -1111,29 +1153,35 @@
     });
 
     window.addEventListener('mousemove', e => {
-      if (isPanning) {
-        state.panX = e.clientX - panStart.x;
-        state.panY = e.clientY - panStart.y;
-        applyStageTransform();
-      }
+      if (!isPanning) return;
+      viewport.scrollLeft = panStart.scrollLeft - (e.clientX - panStart.x);
+      viewport.scrollTop = panStart.scrollTop - (e.clientY - panStart.y);
     });
 
     window.addEventListener('mouseup', () => {
       isPanning = false;
-      viewport.style.cursor = '';
+      viewport.classList.remove('pan-active');
     });
 
+    // Normales Scrollen immer frei lassen; Zoom nur bei Ctrl/Meta + Wheel
     viewport.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const oldZoom = state.zoom;
+      const newZoom = clampZoom(oldZoom * factor);
+      if (newZoom === oldZoom) return;
+
       const rect = viewport.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const newZoom = Math.max(0.2, Math.min(3.5, state.zoom * factor));
-      state.panX = mx - (mx - state.panX) * (newZoom / state.zoom);
-      state.panY = my - (my - state.panY) * (newZoom / state.zoom);
+      const mx = e.clientX - rect.left + viewport.scrollLeft;
+      const my = e.clientY - rect.top + viewport.scrollTop;
+
       state.zoom = newZoom;
       applyStageTransform();
+
+      viewport.scrollLeft = mx * (newZoom / oldZoom) - (e.clientX - rect.left);
+      viewport.scrollTop = my * (newZoom / oldZoom) - (e.clientY - rect.top);
     }, { passive: false });
 
     // Drag & drop symbol from sidebar OR PDF file
@@ -1181,7 +1229,6 @@
       ctx.drawImage(pdfCanvas, 0, 0, out.width, out.height);
       ctx.restore();
 
-      // Serialize SVG layers into image
       const prevSel = state.selectedUid;
       state.selectedUid = null;
       renderSymbols();
@@ -1210,7 +1257,7 @@
     async function exportPng() {
       const canvas = await buildExportCanvas();
       const a = document.createElement('a');
-      a.download = 'elektroplan.png';
+      a.download = 'elektroplan-lubach.png';
       a.href = canvas.toDataURL('image/png');
       a.click();
       showToast('PNG exportiert');
@@ -1228,14 +1275,13 @@
       const pageH = pdf.internal.pageSize.getHeight();
 
       pdf.setFontSize(14);
-      pdf.text('Elektroplan (EN 60617)', 12, 14);
+      pdf.text('Elektroplan (EN 60617) – EFH Lubach, Axams', 12, 14);
 
       const ratio = Math.min((pageW - 24) / canvas.width, (pageH - 46) / canvas.height);
       const imgW = canvas.width * ratio;
       const imgH = canvas.height * ratio;
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 12, 20, imgW, imgH);
 
-      // Legende auf Seite 2
       pdf.addPage();
       pdf.setFontSize(14);
       pdf.text('Stückliste / Legende', 14, 18);
@@ -1249,13 +1295,14 @@
         y += 7;
       });
 
-      pdf.save('elektroplan.pdf');
+      pdf.save('elektroplan-lubach.pdf');
       showToast('PDF mit Legende exportiert');
     }
 
     function saveJson() {
       const data = JSON.stringify({
-        version: 1,
+        version: 2,
+        project: 'EFH Lubach, Axams',
         baseWidth: state.baseWidth,
         baseHeight: state.baseHeight,
         items: state.items,
@@ -1269,7 +1316,7 @@
       }, null, 2);
       const blob = new Blob([data], { type: 'application/json' });
       const a = document.createElement('a');
-      a.download = 'elektroplan-projekt.json';
+      a.download = 'elektroplan-lubach.json';
       a.href = URL.createObjectURL(blob);
       a.click();
       showToast('Projekt als JSON gespeichert');
@@ -1323,12 +1370,21 @@
       renderSymbolList();
     });
 
+    document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.quickFilter = btn.dataset.quick || '';
+        document.querySelectorAll('.quick-filter-btn').forEach(b => b.classList.remove('ring-1', 'ring-sky-400'));
+        btn.classList.add('ring-1', 'ring-sky-400');
+        renderSymbolList();
+      });
+    });
+
     document.getElementById('zoomInBtn').addEventListener('click', () => {
-      state.zoom = Math.min(3.5, state.zoom * 1.15);
+      state.zoom = clampZoom(state.zoom * 1.15);
       applyStageTransform();
     });
     document.getElementById('zoomOutBtn').addEventListener('click', () => {
-      state.zoom = Math.max(0.2, state.zoom / 1.15);
+      state.zoom = clampZoom(state.zoom / 1.15);
       applyStageTransform();
     });
     document.getElementById('fitBtn').addEventListener('click', fitToScreen);
@@ -1352,7 +1408,6 @@
       renderCables();
     });
 
-    // Right sidebar tabs
     document.querySelectorAll('.panel-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.panel-tab').forEach(t => {
@@ -1366,7 +1421,6 @@
       });
     });
 
-    // Layers
     document.getElementById('pdfOpacity').addEventListener('input', e => {
       state.pdfOpacity = parseFloat(e.target.value);
       document.getElementById('pdfOpacityVal').textContent = `${Math.round(state.pdfOpacity * 100)}%`;
@@ -1385,7 +1439,6 @@
       showToast('Plan geleert');
     });
 
-    // Undo / Redo / Export
     document.getElementById('undoBtn').addEventListener('click', undo);
     document.getElementById('redoBtn').addEventListener('click', redo);
     document.getElementById('saveJsonBtn').addEventListener('click', saveJson);
@@ -1395,7 +1448,6 @@
     document.getElementById('exportPngBtn').addEventListener('click', exportPng);
     document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
 
-    // Keyboard shortcuts
     window.addEventListener('keydown', e => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (e.code === 'Space') { spacePan = true; }
@@ -1421,7 +1473,6 @@
       if (e.code === 'Space') spacePan = false;
     });
 
-    // Boot
     bindPropsEvents();
     renderCategoryTabs();
     renderSymbolList();
