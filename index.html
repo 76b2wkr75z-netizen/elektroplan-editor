@@ -96,14 +96,17 @@
     </div>
 
     <!-- Actions & Export -->
-    <div class="flex items-center gap-1 shrink-0">
+    <div class="flex items-center gap-1 flex-wrap shrink-0">
       <button id="undoBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40" title="Rückgängig (Strg+Z)">↶</button>
       <button id="redoBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40" title="Wiederholen (Strg+Y)">↷</button>
       <label class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer" title="JSON-Projekt laden">
         JSON↑
         <input id="jsonInput" type="file" accept="application/json,.json" class="hidden" />
       </label>
-      <button id="exportJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="JSON sichern">JSON↓</button>
+      <button id="exportJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Projekt als JSON sichern">JSON↓</button>
+      <button id="copyBomMdBtn" class="px-2 py-1.5 rounded-md bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 text-xs" title="Stückliste als Markdown in Zwischenablage kopieren (für Gemini)">KI-Kopieren</button>
+      <button id="exportBomMdBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste als Markdown herunterladen">MD↓</button>
+      <button id="exportBomJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste als JSON exportieren">BOM↓</button>
       <button id="exportCsvBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste & Längen als CSV">CSV</button>
       <button id="exportPngBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">PNG</button>
       <button id="exportPdfBtn" class="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">PDF</button>
@@ -124,9 +127,14 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Deckkraft des unterlegten PDF-Plans (0 % = ausgeblendet, 100 % = voll sichtbar)">
-        <span class="text-slate-400">PDF-Deckkraft:</span>
-        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-24 accent-sky-400 cursor-pointer" />
+      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Größe der platzierten Symbole im Verhältnis zum Plan">
+        <span class="text-slate-400">Symbole:</span>
+        <input id="symbolScaleRange" type="range" min="30" max="150" step="5" value="60" class="w-20 accent-sky-400 cursor-pointer" />
+        <span id="symbolScaleLabel" class="font-mono text-sky-300 w-9 text-right">60%</span>
+      </label>
+      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Deckkraft des unterlegten PDF-Plans">
+        <span class="text-slate-400">PDF:</span>
+        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-20 accent-sky-400 cursor-pointer" />
         <span id="pdfOpacityLabel" class="font-mono text-sky-300 w-9 text-right">100%</span>
       </label>
       <button id="orthoToggleBtn" class="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/15 text-sky-300 font-mono">90° Ortho: AN</button>
@@ -143,6 +151,9 @@
       <span id="scaleStatus" class="font-mono text-amber-300">Maßstab: nicht kalibriert</span>
     </div>
   </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-14 right-4 z-50 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium shadow-lg"></div>
 
   <!-- DRAFT RECOVERY BANNER -->
   <div id="draftBanner" class="hidden bg-amber-950/80 border-b border-amber-700/60 px-3 py-1.5 text-xs text-amber-200 flex items-center justify-between gap-3 shrink-0">
@@ -172,7 +183,6 @@
         <svg id="overlaySvg" class="absolute inset-0 w-full h-full pointer-events-auto"></svg>
       </div>
 
-      <!-- Floating Zoom Controls -->
       <div class="fixed bottom-4 left-80 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700 rounded-lg p-1 shadow-lg text-xs">
         <button id="zoomOutBtn" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-200">−</button>
         <span id="zoomLabel" class="font-mono px-1.5 text-slate-300">100%</span>
@@ -189,7 +199,7 @@
       </div>
 
       <div id="inspectorBody" class="p-3 space-y-3 border-b border-slate-800 text-xs">
-        <div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus, oder nutze <strong class="text-slate-200">Trasse</strong> (Klick-Ziehen oder Wegpunkte + Doppelklick) bzw. <strong class="text-slate-200">Maßstab</strong>.</div>
+        <div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus, oder nutze <strong class="text-slate-200">Trasse</strong> bzw. <strong class="text-slate-200">Maßstab</strong>.</div>
       </div>
 
       <div class="p-3 border-b border-slate-800 space-y-2 text-xs">
@@ -254,7 +264,6 @@
   };
 
   const SYMBOLS = [
-    // Steckdosen
     { id: 'sd-1', cat: 'Steckdosen', name: 'Steckdose 1-fach', code: 'SD1', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16" y1="15" x2="16" y2="25" stroke="currentColor" stroke-width="2"/><line x1="24" y1="15" x2="24" y2="25" stroke="currentColor" stroke-width="2"/>' },
     { id: 'sd-2', cat: 'Steckdosen', name: 'Doppelsteckdose', code: 'SD2', svg: '<circle cx="14" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="26" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' },
     { id: 'sd-3', cat: 'Steckdosen', name: '3-fach Steckdose', code: 'SD3', svg: '<rect x="5" y="12" width="30" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">3x</text>' },
@@ -264,7 +273,6 @@
     { id: 'sd-usb', cat: 'Steckdosen', name: 'SD + USB-C', code: 'USB-C', svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">USB</text>' },
     { id: 'sd-ip44', cat: 'Steckdosen', name: 'SD IP44/Außen', code: 'IP44', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#06b6d4" stroke-width="2"/><rect x="13" y="13" width="14" height="14" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
 
-    // Licht & Loxone
     { id: 'spot-24', cat: 'Licht & Loxone', name: 'Einbauspot 24V (DEEP)', code: 'SP24', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
     { id: 'spot-ip44', cat: 'Licht & Loxone', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
     { id: 'pendel', cat: 'Licht & Loxone', name: 'Pendelauslass', code: 'PEN', svg: '<circle cx="20" cy="20" r="7" fill="none" stroke="#facc15" stroke-width="2"/><path d="M13 20 L27 20 M20 13 L20 27" stroke="#facc15" stroke-width="1.5"/>' },
@@ -273,7 +281,6 @@
     { id: 'lox-btn', cat: 'Licht & Loxone', name: 'Loxone Taster', code: 'LOX', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
     { id: 'prs-lox', cat: 'Licht & Loxone', name: 'Präsenzmelder Tree', code: 'PM', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
 
-    // KWL & Klima (inkl. getrennter Frischluft / Außenluft & Fortluft)
     { id: 'kwl-unit', cat: 'KWL & Klima', name: 'KWL Gerät (LG450)', code: 'KWL', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><line x1="7" y1="33" x2="33" y2="7" stroke="#06b6d4" stroke-width="2"/>' },
     { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft innen', code: 'ZU', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
     { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft innen', code: 'AB', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
@@ -288,7 +295,6 @@
     { id: 'hygro', cat: 'KWL & Klima', name: 'Hygrostat / Feuchte', code: 'RH%', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#2dd4bf" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#2dd4bf" font-family="monospace">%</text>' },
     { id: 'cond-dn32', cat: 'KWL & Klima', name: 'Kondensat DN32', code: 'DN32', svg: '<circle cx="20" cy="20" r="9" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>' },
 
-    // Großgeräte & Technik
     { id: 'wm', cat: 'Großgeräte', name: 'Waschmaschine', code: 'WM', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><circle cx="20" cy="22" r="7" fill="none" stroke="#f97316" stroke-width="2"/>' },
     { id: 'tr', cat: 'Großgeräte', name: 'Wärmepumpentrockner', code: 'TR', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><circle cx="20" cy="22" r="6" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="4 2"/>' },
     { id: 'freezer', cat: 'Großgeräte', name: 'Gefriertruhe (Notstrom)', code: 'TK', svg: '<rect x="6" y="11" width="28" height="18" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#60a5fa" font-family="monospace">TK</text>' },
@@ -298,7 +304,6 @@
     { id: 'jacuzzi', cat: 'Großgeräte', name: 'Jacuzzi 400V Vorsorge', code: 'SPA', svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="#06b6d4" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
     { id: 'heater-ir', cat: 'Großgeräte', name: 'IR-Heizstrahler', code: 'IR', svg: '<rect x="7" y="14" width="26" height="12" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><path d="M12 30 Q16 27 20 30 T28 30" fill="none" stroke="#f97316" stroke-width="1.6"/>' },
 
-    // Netz & Infrastruktur
     { id: 'lan-dup', cat: 'Netz & Infra', name: 'LAN Duplex Cat.7', code: 'LAN', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">CAT7</text>' },
     { id: 'wifi-ap', cat: 'Netz & Infra', name: 'WLAN Access Point', code: 'AP', svg: '<circle cx="20" cy="24" r="3" fill="#a855f7"/><path d="M13 18 A10 10 0 0 1 27 18" fill="none" stroke="#a855f7" stroke-width="2"/>' },
     { id: 'rev-30', cat: 'Netz & Infra', name: 'Revisionsklappe 30x30', code: 'REV', svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#cbd5e1" font-family="monospace">REV</text>' },
@@ -313,6 +318,7 @@
     activeCategory: 'Alle',
     selectedSymbolType: SYMBOLS[0].id,
     zoom: 1,
+    symbolScale: 0.6,
     pdfOpacity: 1,
     orthoSnap: true,
     countScope: 'page',
@@ -341,8 +347,11 @@
     canvasWrapper: document.getElementById('canvasWrapper'),
     pdfCanvas: document.getElementById('pdfCanvas'),
     overlaySvg: document.getElementById('overlaySvg'),
+    symbolScaleRange: document.getElementById('symbolScaleRange'),
+    symbolScaleLabel: document.getElementById('symbolScaleLabel'),
     pdfOpacityRange: document.getElementById('pdfOpacityRange'),
     pdfOpacityLabel: document.getElementById('pdfOpacityLabel'),
+    toast: document.getElementById('toast'),
     draftBanner: document.getElementById('draftBanner'),
     symbolList: document.getElementById('symbolList'),
     categoryTabs: document.getElementById('categoryTabs'),
@@ -372,12 +381,20 @@
   function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
   function getSymbolDef(type) { return SYMBOLS.find(s => s.id === type) || SYMBOLS[0]; }
 
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => els.toast.classList.add('hidden'), 2200);
+  }
+
   function saveDraft() {
     try {
       const payload = {
         scales: state.scales,
         symbols: state.symbols,
         cables: state.cables,
+        symbolScale: state.symbolScale,
         pdfOpacity: state.pdfOpacity,
         reserveFactor: state.reserveFactor,
         savedAt: Date.now(),
@@ -386,9 +403,15 @@
     } catch (_) {}
   }
 
-  function markDirty() {
-    state.dirty = true;
+  function markDirty() { state.dirty = true; saveDraft(); }
+
+  function applySymbolScale(scale) {
+    const clamped = Math.max(0.3, Math.min(1.5, Number(scale)));
+    state.symbolScale = clamped;
+    els.symbolScaleRange.value = String(Math.round(clamped * 100));
+    els.symbolScaleLabel.textContent = `${Math.round(clamped * 100)}%`;
     saveDraft();
+    renderOverlay();
   }
 
   function applyPdfOpacity(opacity) {
@@ -414,8 +437,7 @@
     const snap = JSON.parse(state.undoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
     state.selectedId = null; state.selectedKind = null;
-    markDirty();
-    updateUndoRedoButtons(); renderAll();
+    markDirty(); updateUndoRedoButtons(); renderAll();
   }
 
   function redo() {
@@ -424,8 +446,7 @@
     const snap = JSON.parse(state.redoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
     state.selectedId = null; state.selectedKind = null;
-    markDirty();
-    updateUndoRedoButtons(); renderAll();
+    markDirty(); updateUndoRedoButtons(); renderAll();
   }
 
   function updateUndoRedoButtons() {
@@ -588,10 +609,7 @@
     }).join('');
 
     els.categoryTabs.querySelectorAll('.cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeCategory = btn.dataset.cat;
-        renderSymbolLibrary();
-      });
+      btn.addEventListener('click', () => { state.activeCategory = btn.dataset.cat; renderSymbolLibrary(); });
     });
 
     const filtered = SYMBOLS.filter(s => {
@@ -612,17 +630,14 @@
     }).join('');
 
     els.symbolList.querySelectorAll('.symbol-item').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.selectedSymbolType = btn.dataset.sym;
-        setTool('place');
-        renderSymbolLibrary();
-      });
+      btn.addEventListener('click', () => { state.selectedSymbolType = btn.dataset.sym; setTool('place'); renderSymbolLibrary(); });
     });
   }
 
   function renderOverlay() {
     const svg = els.overlaySvg;
     svg.innerHTML = '';
+    const sScale = state.symbolScale;
 
     state.cables.filter(c => c.page === state.currentPage).forEach(c => {
       const st = CABLE_STYLES[c.type] || { color: '#38bdf8', dash: '' };
@@ -633,21 +648,16 @@
       g.dataset.cableId = c.id;
 
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      hit.setAttribute('points', ptsStr);
-      hit.setAttribute('fill', 'none');
-      hit.setAttribute('stroke', 'transparent');
-      hit.setAttribute('stroke-width', '14');
-      hit.style.cursor = 'pointer';
+      hit.setAttribute('points', ptsStr); hit.setAttribute('fill', 'none'); hit.setAttribute('stroke', 'transparent');
+      hit.setAttribute('stroke-width', String(Math.max(10, 14 * sScale))); hit.style.cursor = 'pointer';
       g.appendChild(hit);
 
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      line.setAttribute('points', ptsStr);
-      line.setAttribute('fill', 'none');
+      line.setAttribute('points', ptsStr); line.setAttribute('fill', 'none');
       line.setAttribute('stroke', isSel ? '#f43f5e' : st.color);
-      line.setAttribute('stroke-width', isSel ? '4' : '3');
+      line.setAttribute('stroke-width', String((isSel ? 4 : 3) * Math.max(0.65, sScale)));
       if (st.dash) line.setAttribute('stroke-dasharray', st.dash);
-      line.setAttribute('stroke-linejoin', 'round');
-      line.setAttribute('stroke-linecap', 'round');
+      line.setAttribute('stroke-linejoin', 'round'); line.setAttribute('stroke-linecap', 'round');
       g.appendChild(line);
 
       const pxLen = polylinePxLength(c.points);
@@ -655,12 +665,9 @@
       const mid = c.points[Math.floor(c.points.length / 2)] || c.points[0];
       if (mid) {
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        txt.setAttribute('x', mid.x + 6);
-        txt.setAttribute('y', mid.y - 6);
-        txt.setAttribute('fill', '#0f172a');
-        txt.setAttribute('font-size', '11');
-        txt.setAttribute('font-family', 'JetBrains Mono, monospace');
-        txt.setAttribute('font-weight', '600');
+        txt.setAttribute('x', mid.x + 6 * sScale); txt.setAttribute('y', mid.y - 6 * sScale);
+        txt.setAttribute('fill', '#0f172a'); txt.setAttribute('font-size', String(Math.max(8, 11 * sScale)));
+        txt.setAttribute('font-family', 'JetBrains Mono, monospace'); txt.setAttribute('font-weight', '600');
         const lenStr = mLen != null ? `${mLen.toFixed(1)}m` : `${Math.round(pxLen)}px`;
         txt.textContent = `${c.label || c.type} (${lenStr})`;
         g.appendChild(txt);
@@ -669,18 +676,12 @@
       if (isSel) {
         c.points.forEach((pt, idx) => {
           const handle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          handle.setAttribute('cx', pt.x);
-          handle.setAttribute('cy', pt.y);
-          handle.setAttribute('r', '6');
-          handle.setAttribute('fill', '#ffffff');
-          handle.setAttribute('stroke', '#f43f5e');
-          handle.setAttribute('stroke-width', '2.5');
-          handle.style.cursor = 'move';
-          handle.dataset.cableVertex = idx;
+          handle.setAttribute('cx', pt.x); handle.setAttribute('cy', pt.y); handle.setAttribute('r', String(Math.max(4, 6 * sScale)));
+          handle.setAttribute('fill', '#ffffff'); handle.setAttribute('stroke', '#f43f5e'); handle.setAttribute('stroke-width', '2');
+          handle.style.cursor = 'move'; handle.dataset.cableVertex = idx;
           g.appendChild(handle);
         });
       }
-
       svg.appendChild(g);
     });
 
@@ -689,27 +690,16 @@
       if (state.draftCable.hoverPt) pts.push(state.draftCable.hoverPt);
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       poly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' '));
-      poly.setAttribute('fill', 'none');
-      poly.setAttribute('stroke', '#0284c7');
-      poly.setAttribute('stroke-width', '3');
-      poly.setAttribute('stroke-dasharray', '6 4');
+      poly.setAttribute('fill', 'none'); poly.setAttribute('stroke', '#0284c7');
+      poly.setAttribute('stroke-width', String(3 * Math.max(0.65, sScale))); poly.setAttribute('stroke-dasharray', '6 4');
       svg.appendChild(poly);
-
-      state.draftCable.points.forEach(p => {
-        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.setAttribute('r', '4.5');
-        dot.setAttribute('fill', '#0284c7');
-        svg.appendChild(dot);
-      });
     }
 
     if (state.draftCal) {
       const { start, current } = state.draftCal;
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', start.x); line.setAttribute('y1', start.y);
-      line.setAttribute('x2', current.x); line.setAttribute('y2', current.y);
-      line.setAttribute('stroke', '#d97706'); line.setAttribute('stroke-width', '3');
-      line.setAttribute('stroke-dasharray', '5 3');
+      line.setAttribute('x1', start.x); line.setAttribute('y1', start.y); line.setAttribute('x2', current.x); line.setAttribute('y2', current.y);
+      line.setAttribute('stroke', '#d97706'); line.setAttribute('stroke-width', '2.5'); line.setAttribute('stroke-dasharray', '5 3');
       svg.appendChild(line);
     }
 
@@ -720,34 +710,26 @@
       g.classList.add('plan-symbol-group');
       if (isSel) g.classList.add('is-selected');
       g.dataset.symbolId = sym.id;
-      g.setAttribute('transform', `translate(${sym.x},${sym.y}) rotate(${sym.rot || 0})`);
+      g.setAttribute('transform', `translate(${sym.x},${sym.y}) scale(${sScale}) rotate(${sym.rot || 0})`);
 
       const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      ring.classList.add('selection-ring');
-      ring.setAttribute('r', '22');
-      ring.setAttribute('fill', 'rgba(56,189,248,0.18)');
-      ring.setAttribute('stroke', '#0284c7');
-      ring.setAttribute('stroke-width', '2');
+      ring.classList.add('selection-ring'); ring.setAttribute('r', '22');
+      ring.setAttribute('fill', 'rgba(56,189,248,0.2)'); ring.setAttribute('stroke', '#0284c7'); ring.setAttribute('stroke-width', '2');
       g.appendChild(ring);
 
       const bg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      bg.setAttribute('r', '17');
-      bg.setAttribute('fill', 'rgba(255,255,255,0.92)');
+      bg.setAttribute('r', '17'); bg.setAttribute('fill', 'rgba(255,255,255,0.92)');
       g.appendChild(bg);
 
       const inner = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      inner.setAttribute('transform', 'translate(-20,-20)');
-      inner.setAttribute('color', '#0f172a');
+      inner.setAttribute('transform', 'translate(-20,-20)'); inner.setAttribute('color', '#0f172a');
       inner.innerHTML = def.svg;
       g.appendChild(inner);
 
       const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      lbl.setAttribute('y', '28');
-      lbl.setAttribute('text-anchor', 'middle');
-      lbl.setAttribute('font-size', '10');
-      lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
-      lbl.setAttribute('font-weight', '600');
-      lbl.setAttribute('fill', '#0f172a');
+      lbl.setAttribute('y', '28'); lbl.setAttribute('text-anchor', 'middle');
+      lbl.setAttribute('font-size', '10'); lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
+      lbl.setAttribute('font-weight', '600'); lbl.setAttribute('fill', '#0f172a');
       lbl.textContent = sym.label || def.code;
       g.appendChild(lbl);
 
@@ -756,12 +738,8 @@
   }
 
   function getBomData(scope = state.countScope) {
-    const syms = scope === 'page'
-      ? state.symbols.filter(s => s.page === state.currentPage)
-      : state.symbols;
-    const cabs = scope === 'page'
-      ? state.cables.filter(c => c.page === state.currentPage)
-      : state.cables;
+    const syms = scope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
+    const cabs = scope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
 
     const symMap = new Map();
     syms.forEach(s => {
@@ -776,8 +754,7 @@
       const px = polylinePxLength(c.points);
       const m = pxToMeters(px, c.page);
       const cur = cabMap.get(c.type) || { type: c.type, count: 0, px: 0, m: 0, hasM: false };
-      cur.count += 1;
-      cur.px += px;
+      cur.count += 1; cur.px += px;
       if (m != null) { cur.m += m; cur.hasM = true; }
       cabMap.set(c.type, cur);
     });
@@ -789,46 +766,70 @@
         page: c.page,
         type: c.type,
         label: c.label || '-',
+        netM: m != null ? Number(m.toFixed(2)) : null,
+        resM: m != null ? Number((m * state.reserveFactor).toFixed(2)) : null,
+        px: Math.round(px),
         net: m != null ? `${m.toFixed(2)} m` : `${Math.round(px)} px`,
-        res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '-',
+        res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '–',
       };
     });
 
     return {
+      scope,
+      reservePct: Math.round((state.reserveFactor - 1) * 100),
+      scalePxPerMeter: state.scales[state.currentPage] || null,
       symbols: [...symMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
       cables: [...cabMap.values()].sort((a, b) => a.type.localeCompare(b.type)),
       cableDetails,
     };
   }
 
+  function buildBomMarkdown(scope = state.countScope) {
+    const bom = getBomData(scope);
+    const lines = [
+      `# Elektroplan Stückliste (${scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt'})`,
+      `- Maßstab Seite ${state.currentPage}: ${bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert'}`,
+      `- Reserve: +${bom.reservePct}%`,
+      '',
+      '## 1. Symbole / Geräte',
+      '| Code | Bezeichnung | Kategorie | Anzahl |',
+      '|---|---|---|---:|',
+      ...bom.symbols.map(s => `| ${s.code} | ${s.name} | ${s.cat} | ${s.count} |`),
+      '',
+      '## 2. Leitungen / Trassen (Summen)',
+      `| Typ | Anzahl | Netto (m) | Mit +${bom.reservePct}% (m) |`,
+      '|---|---:|---:|---:|',
+      ...bom.cables.map(c => `| ${c.type} | ${c.count} | ${c.hasM ? c.m.toFixed(2) : `${Math.round(c.px)} px`} | ${c.hasM ? (c.m * state.reserveFactor).toFixed(2) : '–'} |`),
+      '',
+      '## 3. Einzelne Trassen',
+      '| Seite | Typ | Bezeichnung | Netto | Mit Reserve |',
+      '|---:|---|---|---:|---:|',
+      ...bom.cableDetails.map(d => `| ${d.page} | ${d.type} | ${d.label} | ${d.net} | ${d.res} |`),
+    ];
+    return lines.join('\n');
+  }
+
   function renderStatsAndBom() {
     const syms = state.countScope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
     const cabs = state.countScope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
-
     els.countSymbols.textContent = syms.length;
     els.countCables.textContent = cabs.length;
 
-    let totalM = 0;
-    let hasUnscaled = false;
+    let totalM = 0, hasUnscaled = false;
     const cableSums = {};
-
     cabs.forEach(c => {
       const px = polylinePxLength(c.points);
       const m = pxToMeters(px, c.page);
-      if (m == null) hasUnscaled = true;
-      else totalM += m;
+      if (m == null) hasUnscaled = true; else totalM += m;
       if (!cableSums[c.type]) cableSums[c.type] = { count: 0, px: 0, m: 0, hasM: false };
-      cableSums[c.type].count += 1;
-      cableSums[c.type].px += px;
+      cableSums[c.type].count += 1; cableSums[c.type].px += px;
       if (m != null) { cableSums[c.type].m += m; cableSums[c.type].hasM = true; }
     });
 
     if (cabs.length === 0) {
-      els.totalMetersNet.textContent = '0,0 m';
-      els.totalMetersRes.textContent = '0,0 m';
+      els.totalMetersNet.textContent = '0,0 m'; els.totalMetersRes.textContent = '0,0 m';
     } else if (hasUnscaled && totalM === 0) {
-      els.totalMetersNet.textContent = '–';
-      els.totalMetersRes.textContent = '–';
+      els.totalMetersNet.textContent = '–'; els.totalMetersRes.textContent = '–';
     } else {
       els.totalMetersNet.textContent = `${totalM.toFixed(1)} m${hasUnscaled ? '*' : ''}`;
       els.totalMetersRes.textContent = `${(totalM * state.reserveFactor).toFixed(1)} m`;
@@ -859,7 +860,6 @@
       els.inspectorBody.innerHTML = '<div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>';
       return;
     }
-
     if (state.selectedKind === 'symbol') {
       const sym = state.symbols.find(s => s.id === state.selectedId);
       if (!sym) return;
@@ -917,46 +917,26 @@
     const label = document.getElementById('newCableLabel').value.trim();
     const newCable = { id: uid(), page: state.currentPage, type, label, points: state.draftCable.points };
     state.cables.push(newCable);
-    state.selectedKind = 'cable';
-    state.selectedId = newCable.id;
-    state.draftCable = null;
-    els.finishCableBtn.classList.add('hidden');
+    state.selectedKind = 'cable'; state.selectedId = newCable.id;
+    state.draftCable = null; els.finishCableBtn.classList.add('hidden');
     renderAll();
   }
 
-  function renderAll() {
-    renderSymbolLibrary();
-    renderOverlay();
-    renderStatsAndBom();
-    renderInspector();
-  }
+  function renderAll() { renderSymbolLibrary(); renderOverlay(); renderStatsAndBom(); renderInspector(); }
 
   els.overlaySvg.addEventListener('pointerdown', e => {
     const pt = clientToPlan(e.clientX, e.clientY);
-
     if (state.tool === 'pan') {
       state.panDrag = { startX: e.clientX, startY: e.clientY, scrollLeft: els.viewport.scrollLeft, scrollTop: els.viewport.scrollTop };
-      els.viewport.classList.add('panning-active');
-      return;
+      els.viewport.classList.add('panning-active'); return;
     }
-
-    if (state.tool === 'calibrate') {
-      state.draftCal = { start: pt, current: pt };
-      renderOverlay();
-      return;
-    }
-
+    if (state.tool === 'calibrate') { state.draftCal = { start: pt, current: pt }; renderOverlay(); return; }
     if (state.tool === 'place') {
       pushUndo();
       const def = getSymbolDef(state.selectedSymbolType);
       const sym = { id: uid(), page: state.currentPage, type: def.id, x: Math.round(pt.x), y: Math.round(pt.y), rot: 0, label: def.code, note: '' };
-      state.symbols.push(sym);
-      state.selectedKind = 'symbol';
-      state.selectedId = sym.id;
-      renderAll();
-      return;
+      state.symbols.push(sym); state.selectedKind = 'symbol'; state.selectedId = sym.id; renderAll(); return;
     }
-
     if (state.tool === 'cable') {
       if (e.button === 2) { commitDraftCable(); return; }
       if (!state.draftCable) {
@@ -965,140 +945,75 @@
       } else {
         const last = state.draftCable.points[state.draftCable.points.length - 1];
         const snapped = snapOrtho(last, pt);
-        if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) {
-          state.draftCable.points.push(snapped);
-        }
+        if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped);
         state.draftCable.dragStart = snapped;
       }
-      renderOverlay();
-      return;
+      renderOverlay(); return;
     }
-
     const vertexIdx = e.target.dataset?.cableVertex;
     if (vertexIdx !== undefined && state.selectedKind === 'cable') {
       const c = state.cables.find(x => x.id === state.selectedId);
-      if (c) {
-        pushUndo();
-        state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) };
-        return;
-      }
+      if (c) { pushUndo(); state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) }; return; }
     }
-
     const symEl = e.target.closest('[data-symbol-id]');
     if (symEl) {
       const sym = state.symbols.find(s => s.id === symEl.dataset.symbolId);
-      if (sym) {
-        pushUndo();
-        state.selectedKind = 'symbol'; state.selectedId = sym.id;
-        state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y };
-        renderAll();
-        return;
-      }
+      if (sym) { pushUndo(); state.selectedKind = 'symbol'; state.selectedId = sym.id; state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y }; renderAll(); return; }
     }
-
     const cabEl = e.target.closest('[data-cable-id]');
     if (cabEl) {
       const c = state.cables.find(x => x.id === cabEl.dataset.cableId);
-      if (c) {
-        pushUndo();
-        state.selectedKind = 'cable'; state.selectedId = c.id;
-        state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) };
-        renderAll();
-        return;
-      }
+      if (c) { pushUndo(); state.selectedKind = 'cable'; state.selectedId = c.id; state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) }; renderAll(); return; }
     }
-
-    state.selectedId = null; state.selectedKind = null;
-    renderAll();
+    state.selectedId = null; state.selectedKind = null; renderAll();
   });
 
   window.addEventListener('pointermove', e => {
-    if (state.panDrag) {
-      els.viewport.scrollLeft = state.panDrag.scrollLeft - (e.clientX - state.panDrag.startX);
-      els.viewport.scrollTop = state.panDrag.scrollTop - (e.clientY - state.panDrag.startY);
-      return;
-    }
+    if (state.panDrag) { els.viewport.scrollLeft = state.panDrag.scrollLeft - (e.clientX - state.panDrag.startX); els.viewport.scrollTop = state.panDrag.scrollTop - (e.clientY - state.panDrag.startY); return; }
     const pt = clientToPlan(e.clientX, e.clientY);
-
-    if (state.draftCal) {
-      state.draftCal.current = pt;
-      renderOverlay();
-      return;
-    }
-
+    if (state.draftCal) { state.draftCal.current = pt; renderOverlay(); return; }
     if (state.tool === 'cable' && state.draftCable) {
       const last = state.draftCable.points[state.draftCable.points.length - 1];
-      state.draftCable.hoverPt = snapOrtho(last, pt);
-      renderOverlay();
-      return;
+      state.draftCable.hoverPt = snapOrtho(last, pt); renderOverlay(); return;
     }
-
     if (state.drag) {
       if (state.drag.kind === 'symbol') {
         const sym = state.symbols.find(s => s.id === state.drag.id);
         if (sym) { sym.x = Math.round(pt.x - state.drag.offsetX); sym.y = Math.round(pt.y - state.drag.offsetY); renderOverlay(); }
       } else if (state.drag.kind === 'cable') {
         const c = state.cables.find(x => x.id === state.drag.id);
-        if (c) {
-          const dx = pt.x - state.drag.startPt.x;
-          const dy = pt.y - state.drag.startPt.y;
-          c.points = state.drag.origPoints.map(p => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }));
-          renderOverlay();
-        }
+        if (c) { const dx = pt.x - state.drag.startPt.x, dy = pt.y - state.drag.startPt.y; c.points = state.drag.origPoints.map(p => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })); renderOverlay(); }
       } else if (state.drag.kind === 'vertex') {
         const c = state.cables.find(x => x.id === state.drag.id);
-        if (c) {
-          const prev = c.points[state.drag.vertexIdx - 1];
-          c.points[state.drag.vertexIdx] = snapOrtho(prev, pt);
-          renderOverlay(); renderStatsAndBom();
-        }
+        if (c) { const prev = c.points[state.drag.vertexIdx - 1]; c.points[state.drag.vertexIdx] = snapOrtho(prev, pt); renderOverlay(); renderStatsAndBom(); }
       }
     }
   });
 
   window.addEventListener('pointerup', e => {
     if (state.panDrag) { state.panDrag = null; els.viewport.classList.remove('panning-active'); }
-
     if (state.tool === 'cable' && state.draftCable && state.draftCable.dragStart) {
       const pt = clientToPlan(e.clientX, e.clientY);
       const last = state.draftCable.points[state.draftCable.points.length - 1];
       const snapped = snapOrtho(last, pt);
       if (Math.hypot(snapped.x - state.draftCable.dragStart.x, snapped.y - state.draftCable.dragStart.y) > 28) {
         if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped);
-        commitDraftCable();
-        return;
+        commitDraftCable(); return;
       }
       state.draftCable.dragStart = null;
     }
-
     if (state.draftCal) {
       const px = Math.hypot(state.draftCal.current.x - state.draftCal.start.x, state.draftCal.current.y - state.draftCal.start.y);
-      state.draftCal = null;
-      renderOverlay();
-      if (px > 12) {
-        els.calPxInfo.textContent = `${px.toFixed(1)} px`;
-        els.calModal.dataset.px = px;
-        els.calModal.classList.remove('hidden');
-        els.calModal.classList.add('flex');
-      }
+      state.draftCal = null; renderOverlay();
+      if (px > 12) { els.calPxInfo.textContent = `${px.toFixed(1)} px`; els.calModal.dataset.px = px; els.calModal.classList.remove('hidden'); els.calModal.classList.add('flex'); }
       return;
     }
-
     if (state.drag) { state.drag = null; markDirty(); renderStatsAndBom(); renderInspector(); }
   });
 
-  els.overlaySvg.addEventListener('dblclick', () => {
-    if (state.tool === 'cable' && state.draftCable) commitDraftCable();
-  });
+  els.overlaySvg.addEventListener('dblclick', () => { if (state.tool === 'cable' && state.draftCable) commitDraftCable(); });
   els.overlaySvg.addEventListener('contextmenu', e => e.preventDefault());
-
-  els.viewport.addEventListener('wheel', e => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      applyZoom(state.zoom * factor);
-    }
-  }, { passive: false });
+  els.viewport.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); applyZoom(state.zoom * (e.deltaY < 0 ? 1.12 : 0.89)); } }, { passive: false });
 
   document.querySelectorAll('.tool-btn').forEach(btn => btn.addEventListener('click', () => setTool(btn.dataset.tool)));
   document.getElementById('zoomInBtn').addEventListener('click', () => applyZoom(state.zoom * 1.15));
@@ -1109,24 +1024,12 @@
   document.getElementById('prevPageBtn').addEventListener('click', () => state.currentPage > 1 && renderPdfPage(--state.currentPage));
   document.getElementById('nextPageBtn').addEventListener('click', () => state.currentPage < state.totalPages && renderPdfPage(++state.currentPage));
   els.finishCableBtn.addEventListener('click', commitDraftCable);
-  els.undoBtn.addEventListener('click', undo);
-  els.redoBtn.addEventListener('click', redo);
+  els.undoBtn.addEventListener('click', undo); els.redoBtn.addEventListener('click', redo);
   els.symbolSearch.addEventListener('input', renderSymbolLibrary);
-
-  els.pdfOpacityRange.addEventListener('input', e => {
-    applyPdfOpacity(Number(e.target.value) / 100);
-  });
-
-  els.orthoToggleBtn.addEventListener('click', () => {
-    state.orthoSnap = !state.orthoSnap;
-    els.orthoToggleBtn.textContent = `90° Ortho: ${state.orthoSnap ? 'AN' : 'AUS'}`;
-  });
-
-  els.reserveSelect.addEventListener('change', e => {
-    state.reserveFactor = Number(e.target.value);
-    saveDraft();
-    renderStatsAndBom(); renderInspector();
-  });
+  els.symbolScaleRange.addEventListener('input', e => applySymbolScale(Number(e.target.value) / 100));
+  els.pdfOpacityRange.addEventListener('input', e => applyPdfOpacity(Number(e.target.value) / 100));
+  els.orthoToggleBtn.addEventListener('click', () => { state.orthoSnap = !state.orthoSnap; els.orthoToggleBtn.textContent = `90° Ortho: ${state.orthoSnap ? 'AN' : 'AUS'}`; });
+  els.reserveSelect.addEventListener('change', e => { state.reserveFactor = Number(e.target.value); saveDraft(); renderStatsAndBom(); renderInspector(); });
 
   document.getElementById('scopePageBtn').addEventListener('click', () => {
     state.countScope = 'page';
@@ -1143,89 +1046,67 @@
 
   document.getElementById('calCancelBtn').addEventListener('click', () => { els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex'); });
   document.getElementById('calSaveBtn').addEventListener('click', () => {
-    const px = Number(els.calModal.dataset.px || 0);
-    const meters = Number(els.calMetersInput.value || 0);
-    if (px > 0 && meters > 0) {
-      pushUndo();
-      state.scales[state.currentPage] = px / meters;
-      renderStatsAndBom(); renderOverlay(); renderInspector();
-    }
-    els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex');
-    setTool('select');
+    const px = Number(els.calModal.dataset.px || 0), meters = Number(els.calMetersInput.value || 0);
+    if (px > 0 && meters > 0) { pushUndo(); state.scales[state.currentPage] = px / meters; renderStatsAndBom(); renderOverlay(); renderInspector(); }
+    els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex'); setTool('select');
   });
 
   function downloadFile(name, blob) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => {
-    const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, pdfOpacity: state.pdfOpacity }, null, 2);
-    downloadFile('elektroplan.json', new Blob([payload], { type: 'application/json' }));
-    state.dirty = false;
+    const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity }, null, 2);
+    downloadFile('elektroplan.json', new Blob([payload], { type: 'application/json' })); state.dirty = false;
+  });
+
+  document.getElementById('copyBomMdBtn').addEventListener('click', async () => {
+    const md = buildBomMarkdown(state.countScope);
+    try { await navigator.clipboard.writeText(md); showToast('Stückliste (Markdown) kopiert'); }
+    catch (_) { downloadFile('elektroplan-stueckliste.md', new Blob([md], { type: 'text/markdown;charset=utf-8' })); showToast('Markdown heruntergeladen'); }
+  });
+
+  document.getElementById('exportBomMdBtn').addEventListener('click', () => {
+    downloadFile(`elektroplan-s${state.currentPage}-stueckliste.md`, new Blob([buildBomMarkdown(state.countScope)], { type: 'text/markdown;charset=utf-8' }));
+  });
+
+  document.getElementById('exportBomJsonBtn').addEventListener('click', () => {
+    downloadFile(`elektroplan-s${state.currentPage}-bom.json`, new Blob([JSON.stringify(getBomData(state.countScope), null, 2)], { type: 'application/json' }));
   });
 
   document.getElementById('jsonInput').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     pushUndo();
     const data = JSON.parse(await f.text());
-    state.symbols = data.symbols || [];
-    state.cables = data.cables || [];
-    state.scales = data.scales || {};
+    state.symbols = data.symbols || []; state.cables = data.cables || []; state.scales = data.scales || {};
+    if (typeof data.symbolScale === 'number') applySymbolScale(data.symbolScale);
     if (typeof data.pdfOpacity === 'number') applyPdfOpacity(data.pdfOpacity);
-    state.dirty = false;
-    saveDraft();
-    renderAll();
+    state.dirty = false; saveDraft(); renderAll();
   });
 
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
     const rows = ['Typ;Kategorie;Seite;Bezeichnung;Laenge_m_netto;Laenge_m_mit_Reserve'];
-    state.symbols.forEach(s => {
-      const def = getSymbolDef(s.type);
-      rows.push(`Symbol;${def.cat};${s.page};${s.label || def.name};;`);
-    });
+    state.symbols.forEach(s => { const def = getSymbolDef(s.type); rows.push(`Symbol;${def.cat};${s.page};${s.label || def.name};;`); });
     state.cables.forEach(c => {
       const m = pxToMeters(polylinePxLength(c.points), c.page);
-      const net = m != null ? m.toFixed(2) : '';
-      const res = m != null ? (m * state.reserveFactor).toFixed(2) : '';
-      rows.push(`Trasse;${c.type};${c.page};${c.label || c.type};${net};${res}`);
+      rows.push(`Trasse;${c.type};${c.page};${c.label || c.type};${m != null ? m.toFixed(2) : ''};${m != null ? (m * state.reserveFactor).toFixed(2) : ''}`);
     });
     downloadFile('elektroplan-stueckliste.csv', new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   });
 
   async function buildCompositeCanvas(maxDim = 3000) {
     const scale = Math.min(1, maxDim / Math.max(state.pageWidth, state.pageHeight));
-    const outW = Math.max(1, Math.round(state.pageWidth * scale));
-    const outH = Math.max(1, Math.round(state.pageHeight * scale));
-
-    const out = document.createElement('canvas');
-    out.width = outW;
-    out.height = outH;
+    const outW = Math.max(1, Math.round(state.pageWidth * scale)), outH = Math.max(1, Math.round(state.pageHeight * scale));
+    const out = document.createElement('canvas'); out.width = outW; out.height = outH;
     const ctx = out.getContext('2d');
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, outW, outH);
-
-    ctx.save();
-    ctx.globalAlpha = state.pdfOpacity;
-    ctx.drawImage(els.pdfCanvas, 0, 0, outW, outH);
-    ctx.restore();
-
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, outW, outH);
+    ctx.save(); ctx.globalAlpha = state.pdfOpacity; ctx.drawImage(els.pdfCanvas, 0, 0, outW, outH); ctx.restore();
     const svgData = new XMLSerializer().serializeToString(els.overlaySvg);
     const img = new Image();
     const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-
-    return new Promise(resolve => {
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, outW, outH);
-        URL.revokeObjectURL(url);
-        resolve(out);
-      };
-      img.src = url;
-    });
+    return new Promise(resolve => { img.onload = () => { ctx.drawImage(img, 0, 0, outW, outH); URL.revokeObjectURL(url); resolve(out); }; img.src = url; });
   }
 
   document.getElementById('exportPngBtn').addEventListener('click', async () => {
@@ -1235,151 +1116,73 @@
 
   function renderPdfBomPages(pdf, scope) {
     const bom = getBomData(scope);
-    const reservePct = Math.round((state.reserveFactor - 1) * 100);
-    const ppm = state.scales[state.currentPage];
+    const reservePct = bom.reservePct;
     const scopeText = scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt';
-    const scaleText = ppm ? `${ppm.toFixed(1)} px/m` : 'nicht kalibriert';
+    const scaleText = bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert';
 
     pdf.addPage('a4', 'p');
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 36;
-    const contentW = pageW - margin * 2;
-    let y = margin;
-    let pageNum = 1;
+    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight();
+    const margin = 36, contentW = pageW - margin * 2;
+    let y = margin, pageNum = 1;
 
     const drawFooter = () => {
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(100, 116, 139);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(100, 116, 139);
       pdf.text(`Elektroplan-Editor (EN 60617) · ${scopeText}`, margin, pageH - 18);
       pdf.text(`Stückliste Seite ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' });
     };
-
     const ensureSpace = (needed = 24) => {
-      if (y + needed > pageH - margin - 14) {
-        drawFooter();
-        pdf.addPage('a4', 'p');
-        pageNum += 1;
-        y = margin;
-      }
+      if (y + needed > pageH - margin - 14) { drawFooter(); pdf.addPage('a4', 'p'); pageNum += 1; y = margin; }
     };
-
     const drawSectionTitle = (title) => {
-      ensureSpace(34);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(11);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(title, margin, y);
-      y += 14;
+      ensureSpace(34); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(15, 23, 42);
+      pdf.text(title, margin, y); y += 14;
     };
-
     const drawTable = (columns, rows, totalsRow = null) => {
-      const lineH = 11.5;
-      const padY = 4;
-
+      const lineH = 11.5, padY = 4;
       const drawHeader = () => {
         ensureSpace(24);
-        pdf.setFillColor(241, 245, 249);
-        pdf.rect(margin, y - 11, contentW, 18, 'F');
-        pdf.setDrawColor(203, 213, 225);
-        pdf.line(margin, y + 7, margin + contentW, y + 7);
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(8.5);
-        pdf.setTextColor(15, 23, 42);
+        pdf.setFillColor(241, 245, 249); pdf.rect(margin, y - 11, contentW, 18, 'F');
+        pdf.setDrawColor(203, 213, 225); pdf.line(margin, y + 7, margin + contentW, y + 7);
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42);
         columns.forEach(col => {
           const x = col.align === 'right' ? col.x + col.w : col.x;
           pdf.text(col.label, x, y, col.align === 'right' ? { align: 'right' } : undefined);
         });
         y += 16;
       };
-
       drawHeader();
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(30, 41, 59);
-
-      if (!rows.length) {
-        pdf.setTextColor(100, 116, 139);
-        pdf.text('Keine Einträge vorhanden.', margin, y);
-        y += 20;
-        return;
-      }
-
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(30, 41, 59);
+      if (!rows.length) { pdf.setTextColor(100, 116, 139); pdf.text('Keine Einträge vorhanden.', margin, y); y += 20; return; }
       rows.forEach((row, idx) => {
-        const wrappedCells = columns.map((col, i) => {
-          const raw = String(row[i] ?? '');
-          return pdf.splitTextToSize(raw, Math.max(20, col.w - 4));
-        });
-        const maxLines = Math.max(...wrappedCells.map(lines => lines.length), 1);
-        const rowH = maxLines * lineH + padY;
-
-        if (y + rowH > pageH - margin - 14) {
-          drawFooter();
-          pdf.addPage('a4', 'p');
-          pageNum += 1;
-          y = margin;
-          drawHeader();
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(8.5);
-          pdf.setTextColor(30, 41, 59);
-        }
-
-        if (idx % 2 === 1) {
-          pdf.setFillColor(248, 250, 252);
-          pdf.rect(margin, y - 9.5, contentW, rowH, 'F');
-        }
-
+        const wrappedCells = columns.map((col, i) => pdf.splitTextToSize(String(row[i] ?? ''), Math.max(20, col.w - 4)));
+        const rowH = Math.max(...wrappedCells.map(l => l.length), 1) * lineH + padY;
+        if (y + rowH > pageH - margin - 14) { drawFooter(); pdf.addPage('a4', 'p'); pageNum += 1; y = margin; drawHeader(); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(30, 41, 59); }
+        if (idx % 2 === 1) { pdf.setFillColor(248, 250, 252); pdf.rect(margin, y - 9.5, contentW, rowH, 'F'); }
         columns.forEach((col, i) => {
-          const lines = wrappedCells[i];
           const x = col.align === 'right' ? col.x + col.w : col.x;
-          lines.forEach((line, lIdx) => {
-            pdf.text(line, x, y + lIdx * lineH, col.align === 'right' ? { align: 'right' } : undefined);
-          });
+          wrappedCells[i].forEach((line, lIdx) => pdf.text(line, x, y + lIdx * lineH, col.align === 'right' ? { align: 'right' } : undefined));
         });
-
-        pdf.setDrawColor(226, 232, 240);
-        pdf.line(margin, y + rowH - 5, margin + contentW, y + rowH - 5);
+        pdf.setDrawColor(226, 232, 240); pdf.line(margin, y + rowH - 5, margin + contentW, y + rowH - 5);
         y += rowH;
       });
-
       if (totalsRow) {
-        ensureSpace(22);
-        pdf.setFillColor(239, 246, 255);
-        pdf.rect(margin, y - 10, contentW, 18, 'F');
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(8.5);
-        pdf.setTextColor(15, 23, 42);
+        ensureSpace(22); pdf.setFillColor(239, 246, 255); pdf.rect(margin, y - 10, contentW, 18, 'F');
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42);
         columns.forEach((col, i) => {
-          const val = totalsRow[i];
-          if (val == null || val === '') return;
+          const val = totalsRow[i]; if (val == null || val === '') return;
           const x = col.align === 'right' ? col.x + col.w : col.x;
           pdf.text(String(val), x, y + 1, col.align === 'right' ? { align: 'right' } : undefined);
         });
         y += 22;
-      } else {
-        y += 12;
-      }
+      } else { y += 12; }
     };
 
-    // Titel & Meta
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(14.5);
-    pdf.setTextColor(15, 23, 42);
-    pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y);
-    y += 15;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14.5); pdf.setTextColor(15, 23, 42);
+    pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y); y += 15;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(71, 85, 105);
+    const metaLines = pdf.splitTextToSize(`Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`, contentW);
+    pdf.text(metaLines, margin, y); y += metaLines.length * 12 + 12;
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(9);
-    pdf.setTextColor(71, 85, 105);
-    const metaLines = pdf.splitTextToSize(
-      `Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`,
-      contentW
-    );
-    pdf.text(metaLines, margin, y);
-    y += metaLines.length * 12 + 12;
-
-    // 1. Symbole
     drawSectionTitle('1. Symbole / Schalter / Geräte');
     const symCols = [
       { label: 'Code', x: margin, w: 54, align: 'left' },
@@ -1387,116 +1190,62 @@
       { label: 'Kategorie', x: margin + 284, w: 165, align: 'left' },
       { label: 'Anzahl', x: margin + 453, w: contentW - 453, align: 'right' },
     ];
-    const symTotal = bom.symbols.reduce((acc, item) => acc + item.count, 0);
-    drawTable(
-      symCols,
-      bom.symbols.map(item => [item.code, item.name, item.cat, `${item.count}x`]),
-      ['', 'Summe Symbole', '', `${symTotal} Stk.`]
-    );
+    drawTable(symCols, bom.symbols.map(item => [item.code, item.name, item.cat, `${item.count}x`]), ['', 'Summe Symbole', '', `${bom.symbols.reduce((a, b) => a + b.count, 0)} Stk.`]);
 
-    // 2. Trassen-Summen
     drawSectionTitle('2. Leitungen / Trassen (Summen)');
     const cabCols = [
-      { label: 'Leitungstyp', x: margin, w: 215, align: 'left' },
-      { label: 'Anzahl', x: margin + 219, w: 64, align: 'right' },
-      { label: 'Netto', x: margin + 291, w: 108, align: 'right' },
-      { label: `Mit +${reservePct}%`, x: margin + 407, w: contentW - 407, align: 'right' },
+      { label: 'Leitungstyp', x: margin, w: 196, align: 'left' },
+      { label: 'Anzahl', x: margin + 200, w: 56, align: 'right' },
+      { label: 'Netto', x: margin + 266, w: 116, align: 'right' },
+      { label: `Mit +${reservePct}%`, x: margin + 394, w: contentW - 394, align: 'right' },
     ];
-    let cabCountSum = 0;
-    let cabNetSum = 0;
-    let cabResSum = 0;
-    let cabHasM = false;
+    let cabCountSum = 0, cabNetSum = 0, cabResSum = 0, cabHasM = false;
     const cabRows = bom.cables.map(item => {
       cabCountSum += item.count;
-      if (item.hasM) {
-        cabHasM = true;
-        cabNetSum += item.m;
-        cabResSum += item.m * state.reserveFactor;
-      }
-      return [
-        item.type,
-        `${item.count}x`,
-        item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`,
-        item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '–',
-      ];
+      if (item.hasM) { cabHasM = true; cabNetSum += item.m; cabResSum += item.m * state.reserveFactor; }
+      return [item.type, `${item.count}x`, item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`, item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '–'];
     });
-    drawTable(
-      cabCols,
-      cabRows,
-      cabRows.length ? [
-        'Gesamt Trassen',
-        `${cabCountSum}x`,
-        cabHasM ? `${cabNetSum.toFixed(2)} m` : '–',
-        cabHasM ? `${cabResSum.toFixed(2)} m` : '–',
-      ] : null
-    );
+    drawTable(cabCols, cabRows, cabRows.length ? ['Gesamt Trassen', `${cabCountSum}x`, cabHasM ? `${cabNetSum.toFixed(2)} m` : '–', cabHasM ? `${cabResSum.toFixed(2)} m` : '–'] : null);
 
-    // 3. Einzelne Trassen
     drawSectionTitle('3. Einzelne Trassen / Kreise');
     const detCols = [
       { label: 'S.', x: margin, w: 28, align: 'left' },
-      { label: 'Typ', x: margin + 32, w: 118, align: 'left' },
-      { label: 'Bezeichnung / Kreis', x: margin + 154, w: 175, align: 'left' },
-      { label: 'Netto', x: margin + 333, w: 92, align: 'right' },
+      { label: 'Typ', x: margin + 32, w: 110, align: 'left' },
+      { label: 'Bezeichnung / Kreis', x: margin + 146, w: 179, align: 'left' },
+      { label: 'Netto', x: margin + 331, w: 92, align: 'right' },
       { label: 'Reserve', x: margin + 429, w: contentW - 429, align: 'right' },
     ];
-    drawTable(
-      detCols,
-      bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res])
-    );
-
+    drawTable(detCols, bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res]));
     drawFooter();
   }
 
   document.getElementById('exportPdfBtn').addEventListener('click', async () => {
     const c = await buildCompositeCanvas(3000);
     const { jsPDF } = window.jspdf;
-
-    const pdf = new jsPDF({
-      orientation: c.width >= c.height ? 'l' : 'p',
-      unit: 'px',
-      format: [c.width, c.height],
-      compress: true,
-    });
-    const imgData = c.toDataURL('image/jpeg', 0.82);
-    pdf.addImage(imgData, 'JPEG', 0, 0, c.width, c.height, undefined, 'FAST');
-
+    const pdf = new jsPDF({ orientation: c.width >= c.height ? 'l' : 'p', unit: 'px', format: [c.width, c.height], compress: true });
+    pdf.addImage(c.toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, c.width, c.height, undefined, 'FAST');
     renderPdfBomPages(pdf, state.countScope);
     pdf.save(`elektroplan-s${state.currentPage}-stueckliste.pdf`);
   });
 
   window.addEventListener('beforeunload', e => {
     saveDraft();
-    const hasData = state.symbols.length > 0 || state.cables.length > 0 || Object.keys(state.scales).length > 0;
-    if (state.dirty || hasData) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
+    if (state.dirty || state.symbols.length > 0 || state.cables.length > 0 || Object.keys(state.scales).length > 0) { e.preventDefault(); e.returnValue = ''; }
   });
 
   document.getElementById('restoreDraftBtn').addEventListener('click', () => {
     try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (!raw) return;
       const draft = JSON.parse(raw);
-      state.symbols = draft.symbols || [];
-      state.cables = draft.cables || [];
-      state.scales = draft.scales || {};
-      if (typeof draft.reserveFactor === 'number') {
-        state.reserveFactor = draft.reserveFactor;
-        els.reserveSelect.value = String(draft.reserveFactor);
-      }
+      state.symbols = draft.symbols || []; state.cables = draft.cables || []; state.scales = draft.scales || {};
+      if (typeof draft.symbolScale === 'number') applySymbolScale(draft.symbolScale);
+      if (typeof draft.reserveFactor === 'number') { state.reserveFactor = draft.reserveFactor; els.reserveSelect.value = String(draft.reserveFactor); }
       if (typeof draft.pdfOpacity === 'number') applyPdfOpacity(draft.pdfOpacity);
-      state.dirty = true;
-      els.draftBanner.classList.add('hidden');
-      renderAll();
+      state.dirty = true; els.draftBanner.classList.add('hidden'); renderAll();
     } catch (_) {}
   });
 
-  document.getElementById('discardDraftBtn').addEventListener('click', () => {
-    try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
-    els.draftBanner.classList.add('hidden');
-  });
+  document.getElementById('discardDraftBtn').addEventListener('click', () => { try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {} els.draftBanner.classList.add('hidden'); });
 
   window.addEventListener('keydown', e => {
     if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
@@ -1504,24 +1253,15 @@
     if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
     if (e.key === 'Escape') { state.draftCable = null; state.draftCal = null; els.finishCableBtn.classList.add('hidden'); renderOverlay(); }
     if (e.key === 'Enter' && state.tool === 'cable' && state.draftCable) commitDraftCable();
-    if (e.key.toLowerCase() === 'v') setTool('select');
-    if (e.key.toLowerCase() === 'p') setTool('place');
-    if (e.key.toLowerCase() === 'l') setTool('cable');
-    if (e.key.toLowerCase() === 'm') setTool('calibrate');
-    if (e.key.toLowerCase() === 'h') setTool('pan');
+    if (e.key.toLowerCase() === 'v') setTool('select'); if (e.key.toLowerCase() === 'p') setTool('place');
+    if (e.key.toLowerCase() === 'l') setTool('cable'); if (e.key.toLowerCase() === 'm') setTool('calibrate'); if (e.key.toLowerCase() === 'h') setTool('pan');
   });
 
   drawDemoPlan();
   updateUndoRedoButtons();
-
   try {
     const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (rawDraft) {
-      const parsed = JSON.parse(rawDraft);
-      if ((parsed.symbols?.length || parsed.cables?.length)) {
-        els.draftBanner.classList.remove('hidden');
-      }
-    }
+    if (rawDraft) { const parsed = JSON.parse(rawDraft); if (parsed.symbols?.length || parsed.cables?.length) els.draftBanner.classList.remove('hidden'); }
   } catch (_) {}
 })();
 </script>
