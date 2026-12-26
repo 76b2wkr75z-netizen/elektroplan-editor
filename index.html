@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Elektroplan-KWL-Editor (EN 60617 · EFH Planer)</title>
+  <title>Elektroplan-Editor (EN 60617)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -63,12 +63,12 @@
 <body class="flex flex-col h-screen w-screen overflow-hidden">
 
   <!-- TOP TOOLBAR -->
-  <header class="h-12 bg-slate-900 border-b border-slate-700/80 px-3 flex items-center justify-between gap-2 shrink-0 z-30">
+  <header class="min-h-12 bg-slate-900 border-b border-slate-700/80 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-mono text-xs font-bold">⚡</div>
       <div class="leading-tight truncate mr-1">
         <div class="text-sm font-semibold text-white tracking-tight truncate">Elektroplan-Editor</div>
-        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617 · Lubach</div>
+        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617</div>
       </div>
 
       <label class="px-2.5 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium cursor-pointer transition shrink-0">
@@ -111,8 +111,8 @@
   </header>
 
   <!-- LIVE COUNTER & CALIBRATION BAR -->
-  <div class="h-9 bg-slate-900/95 border-b border-slate-800 px-3 flex items-center justify-between gap-3 text-[11px] shrink-0 overflow-x-auto custom-scroll">
-    <div class="flex items-center gap-3 shrink-0">
+  <div class="min-h-9 bg-slate-900/95 border-b border-slate-800 px-3 py-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] shrink-0">
+    <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center bg-slate-800 rounded-md p-0.5 border border-slate-700">
         <button id="scopePageBtn" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">Seite</button>
         <button id="scopeAllBtn" class="px-2 py-0.5 rounded text-slate-400 hover:text-slate-200">Gesamt</button>
@@ -123,11 +123,11 @@
       <span class="text-slate-300">mit Reserve: <strong id="totalMetersRes" class="text-emerald-300 font-mono">–</strong></span>
     </div>
 
-    <div class="flex items-center gap-2 shrink-0">
-      <label class="flex items-center gap-1.5 text-slate-400" title="Transparenz / Deckkraft des unterlegten PDF-Plans">
-        PDF:
-        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-20 accent-sky-400 cursor-pointer" />
-        <span id="pdfOpacityLabel" class="font-mono text-slate-200 w-9 text-right">100%</span>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Deckkraft des unterlegten PDF-Plans (0 % = ausgeblendet, 100 % = voll sichtbar)">
+        <span class="text-slate-400">PDF-Deckkraft:</span>
+        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-24 accent-sky-400 cursor-pointer" />
+        <span id="pdfOpacityLabel" class="font-mono text-sky-300 w-9 text-right">100%</span>
       </label>
       <button id="orthoToggleBtn" class="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/15 text-sky-300 font-mono">90° Ortho: AN</button>
       <button id="finishCableBtn" class="hidden px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Trasse beenden</button>
@@ -141,6 +141,15 @@
         </select>
       </label>
       <span id="scaleStatus" class="font-mono text-amber-300">Maßstab: nicht kalibriert</span>
+    </div>
+  </div>
+
+  <!-- DRAFT RECOVERY BANNER -->
+  <div id="draftBanner" class="hidden bg-amber-950/80 border-b border-amber-700/60 px-3 py-1.5 text-xs text-amber-200 flex items-center justify-between gap-3 shrink-0">
+    <span>Gespeicherter Entwurf im Browser gefunden. Wiederherstellen?</span>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="restoreDraftBtn" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-medium">Wiederherstellen</button>
+      <button id="discardDraftBtn" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-amber-700/50 text-amber-100">Verwerfen</button>
     </div>
   </div>
 
@@ -232,6 +241,8 @@
 (() => {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+  const DRAFT_STORAGE_KEY = 'elektroplan_editor_draft_v1';
+
   const CABLE_STYLES = {
     'NYM-J 3x2,5':     { color: '#38bdf8', dash: '' },
     'NYM-J 5x2,5':     { color: '#f97316', dash: '' },
@@ -262,10 +273,12 @@
     { id: 'lox-btn', cat: 'Licht & Loxone', name: 'Loxone Taster', code: 'LOX', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
     { id: 'prs-lox', cat: 'Licht & Loxone', name: 'Präsenzmelder Tree', code: 'PM', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
 
-    // KWL & Klima
+    // KWL & Klima (inkl. getrennter Frischluft / Außenluft & Fortluft)
     { id: 'kwl-unit', cat: 'KWL & Klima', name: 'KWL Gerät (LG450)', code: 'KWL', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><line x1="7" y1="33" x2="33" y2="7" stroke="#06b6d4" stroke-width="2"/>' },
-    { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft (ZWRG/ZWEB)', code: 'ZU', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
-    { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft (ART/AEB)', code: 'AB', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
+    { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft innen', code: 'ZU', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
+    { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft innen', code: 'AB', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
+    { id: 'kwl-frisch', cat: 'KWL & Klima', name: 'Frischluft / Außenluft', code: 'AUL', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M11 20 L26 20 M21 15 L26 20 L21 25" fill="none" stroke="#22c55e" stroke-width="2"/>' },
+    { id: 'kwl-fort', cat: 'KWL & Klima', name: 'Fortluft (nach außen)', code: 'FOL', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><path d="M14 20 L29 20 M24 15 L29 20 L24 25" fill="none" stroke="#ef4444" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="26" stroke="#ef4444" stroke-width="2"/>' },
     { id: 'kwl-ctu', cat: 'KWL & Klima', name: 'Combi-Turm CTU200', code: 'CTU', svg: '<polygon points="20,6 33,32 7,32" fill="none" stroke="#06b6d4" stroke-width="2"/>' },
     { id: 'kwl-dwf', cat: 'KWL & Klima', name: 'Entfeuchter DWF250', code: 'DWF', svg: '<rect x="9" y="10" width="22" height="20" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M20 14 C16 20 16 24 20 26 C24 24 24 20 20 14 Z" fill="#06b6d4"/>' },
     { id: 'kwl-fbs', cat: 'KWL & Klima', name: 'Filterbox FBSDM', code: 'FLT', svg: '<rect x="8" y="12" width="24" height="16" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="14" y1="12" x2="14" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="20" y1="12" x2="20" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="26" y1="12" x2="26" y2="28" stroke="#38bdf8" stroke-width="1.5"/>' },
@@ -320,6 +333,7 @@
     panDrag: null,
     undoStack: [],
     redoStack: [],
+    dirty: false,
   };
 
   const els = {
@@ -329,6 +343,7 @@
     overlaySvg: document.getElementById('overlaySvg'),
     pdfOpacityRange: document.getElementById('pdfOpacityRange'),
     pdfOpacityLabel: document.getElementById('pdfOpacityLabel'),
+    draftBanner: document.getElementById('draftBanner'),
     symbolList: document.getElementById('symbolList'),
     categoryTabs: document.getElementById('categoryTabs'),
     symbolSearch: document.getElementById('symbolSearch'),
@@ -357,18 +372,39 @@
   function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
   function getSymbolDef(type) { return SYMBOLS.find(s => s.id === type) || SYMBOLS[0]; }
 
+  function saveDraft() {
+    try {
+      const payload = {
+        scales: state.scales,
+        symbols: state.symbols,
+        cables: state.cables,
+        pdfOpacity: state.pdfOpacity,
+        reserveFactor: state.reserveFactor,
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function markDirty() {
+    state.dirty = true;
+    saveDraft();
+  }
+
   function applyPdfOpacity(opacity) {
     const clamped = Math.max(0, Math.min(1, Number(opacity)));
     state.pdfOpacity = clamped;
     els.pdfCanvas.style.opacity = String(clamped);
     els.pdfOpacityRange.value = String(Math.round(clamped * 100));
     els.pdfOpacityLabel.textContent = `${Math.round(clamped * 100)}%`;
+    saveDraft();
   }
 
   function pushUndo() {
     state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
     if (state.undoStack.length > 50) state.undoStack.shift();
     state.redoStack = [];
+    markDirty();
     updateUndoRedoButtons();
   }
 
@@ -378,6 +414,7 @@
     const snap = JSON.parse(state.undoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
     state.selectedId = null; state.selectedKind = null;
+    markDirty();
     updateUndoRedoButtons(); renderAll();
   }
 
@@ -387,6 +424,7 @@
     const snap = JSON.parse(state.redoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
     state.selectedId = null; state.selectedKind = null;
+    markDirty();
     updateUndoRedoButtons(); renderAll();
   }
 
@@ -835,7 +873,7 @@
           <button id="delSelBtn" class="px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Löschen</button>
         </div>
       `;
-      document.getElementById('inspLabel').addEventListener('input', e => { sym.label = e.target.value; renderOverlay(); });
+      document.getElementById('inspLabel').addEventListener('input', e => { sym.label = e.target.value; markDirty(); renderOverlay(); });
       document.getElementById('rotLeftBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot - 45) % 360; renderOverlay(); });
       document.getElementById('rotRightBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot + 45) % 360; renderOverlay(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
@@ -855,7 +893,7 @@
         <button id="delSelBtn" class="w-full py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Trasse löschen</button>
       `;
       document.getElementById('inspCableType').addEventListener('change', e => { pushUndo(); c.type = e.target.value; renderAll(); });
-      document.getElementById('inspCableLabel').addEventListener('input', e => { c.label = e.target.value; renderOverlay(); renderStatsAndBom(); });
+      document.getElementById('inspCableLabel').addEventListener('input', e => { c.label = e.target.value; markDirty(); renderOverlay(); renderStatsAndBom(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
     }
   }
@@ -1043,7 +1081,7 @@
       return;
     }
 
-    if (state.drag) { state.drag = null; renderStatsAndBom(); renderInspector(); }
+    if (state.drag) { state.drag = null; markDirty(); renderStatsAndBom(); renderInspector(); }
   });
 
   els.overlaySvg.addEventListener('dblclick', () => {
@@ -1083,6 +1121,7 @@
 
   els.reserveSelect.addEventListener('change', e => {
     state.reserveFactor = Number(e.target.value);
+    saveDraft();
     renderStatsAndBom(); renderInspector();
   });
 
@@ -1121,7 +1160,8 @@
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => {
     const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, pdfOpacity: state.pdfOpacity }, null, 2);
-    downloadFile('elektroplan-lubach.json', new Blob([payload], { type: 'application/json' }));
+    downloadFile('elektroplan.json', new Blob([payload], { type: 'application/json' }));
+    state.dirty = false;
   });
 
   document.getElementById('jsonInput').addEventListener('change', async e => {
@@ -1132,6 +1172,8 @@
     state.cables = data.cables || [];
     state.scales = data.scales || {};
     if (typeof data.pdfOpacity === 'number') applyPdfOpacity(data.pdfOpacity);
+    state.dirty = false;
+    saveDraft();
     renderAll();
   });
 
@@ -1316,6 +1358,39 @@
     pdf.save(`elektroplan-s${state.currentPage}-stueckliste.pdf`);
   });
 
+  window.addEventListener('beforeunload', e => {
+    saveDraft();
+    const hasData = state.symbols.length > 0 || state.cables.length > 0 || Object.keys(state.scales).length > 0;
+    if (state.dirty || hasData) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  document.getElementById('restoreDraftBtn').addEventListener('click', () => {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      state.symbols = draft.symbols || [];
+      state.cables = draft.cables || [];
+      state.scales = draft.scales || {};
+      if (typeof draft.reserveFactor === 'number') {
+        state.reserveFactor = draft.reserveFactor;
+        els.reserveSelect.value = String(draft.reserveFactor);
+      }
+      if (typeof draft.pdfOpacity === 'number') applyPdfOpacity(draft.pdfOpacity);
+      state.dirty = true;
+      els.draftBanner.classList.add('hidden');
+      renderAll();
+    } catch (_) {}
+  });
+
+  document.getElementById('discardDraftBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
+    els.draftBanner.classList.add('hidden');
+  });
+
   window.addEventListener('keydown', e => {
     if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1331,6 +1406,16 @@
 
   drawDemoPlan();
   updateUndoRedoButtons();
+
+  try {
+    const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (rawDraft) {
+      const parsed = JSON.parse(rawDraft);
+      if ((parsed.symbols?.length || parsed.cables?.length)) {
+        els.draftBanner.classList.remove('hidden');
+      }
+    }
+  } catch (_) {}
 })();
 </script>
 </body>
