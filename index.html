@@ -165,7 +165,7 @@
     <!-- LEFT: SYMBOL LIBRARY -->
     <aside class="w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 min-h-0">
       <div class="p-2.5 border-b border-slate-800 space-y-2">
-        <input id="symbolSearch" type="text" placeholder="Symbol suchen (TV, UV, PV, M40, LWL, RAF)..." class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+        <input id="symbolSearch" type="text" placeholder="Symbol suchen (KF, BO, GS, TV, UV, PV)..." class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
         <div id="categoryTabs" class="flex flex-wrap gap-1"></div>
       </div>
       <div id="symbolList" class="flex-1 overflow-y-auto custom-scroll p-2 grid grid-cols-2 gap-1.5 content-start"></div>
@@ -281,6 +281,18 @@
     { id: 'sd-usb', cat: 'Steckdosen', name: 'SD + USB-C', code: 'USB-C', svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">USB</text>' },
     { id: 'sd-ip44', cat: 'Steckdosen', name: 'SD IP44/Außen', code: 'IP44', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#06b6d4" stroke-width="2"/><rect x="13" y="13" width="14" height="14" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
 
+    // Küche
+    { id: 'kochfeld', cat: 'Küche', name: 'Kochfeld 400V (Induktion)', code: 'KF', svg: '<rect x="6" y="6" width="28" height="28" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><circle cx="15" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="15" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/>' },
+    { id: 'backofen', cat: 'Küche', name: 'Backofen', code: 'BO', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><rect x="11" y="15" width="18" height="13" rx="1" fill="none" stroke="#f97316" stroke-width="1.5"/><line x1="11" y1="11" x2="29" y2="11" stroke="#f97316" stroke-width="1.5"/>' },
+    { id: 'dampfgarer', cat: 'Küche', name: 'Dampfgarer / Steamer', code: 'DG', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M13 24 Q16 19 20 24 T27 24" fill="none" stroke="#06b6d4" stroke-width="1.8"/>' },
+    { id: 'geschirrspueler', cat: 'Küche', name: 'Geschirrspüler', code: 'GS', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="22" r="5" fill="none" stroke="#38bdf8" stroke-width="1.5"/><line x1="11" y1="12" x2="29" y2="12" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'kuehlschrank', cat: 'Küche', name: 'Kühlschrank / Kühl-Kombi', code: 'KS', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><line x1="9" y1="22" x2="31" y2="22" stroke="#22c55e" stroke-width="1.5"/>' },
+    { id: 'gefrierschrank', cat: 'Küche', name: 'Gefrierschrank', code: 'GS-T', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#60a5fa" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#60a5fa" stroke-width="1.5"/>' },
+    { id: 'dunstabzug', cat: 'Küche', name: 'Dunstabzug / Bora', code: 'DA', svg: '<polygon points="8,24 14,11 26,11 32,24" fill="none" stroke="#cbd5e1" stroke-width="2"/><line x1="16" y1="29" x2="24" y2="29" stroke="#cbd5e1" stroke-width="2"/>' },
+    { id: 'kaffeevollautomat', cat: 'Küche', name: 'Kaffeevollautomat (Festwasser)', code: 'KA', svg: '<rect x="9" y="7" width="22" height="26" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><circle cx="20" cy="14" r="2" fill="#eab308"/><path d="M16 20 V26 M24 20 V26" stroke="#eab308" stroke-width="1.8"/>' },
+    { id: 'mikrowelle', cat: 'Küche', name: 'Einbaumikrowelle', code: 'MW', svg: '<rect x="5" y="10" width="30" height="20" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><rect x="9" y="14" width="16" height="12" fill="none" stroke="#fb923c" stroke-width="1.4"/><circle cx="30" cy="17" r="1.5" fill="#fb923c"/>' },
+    { id: 'quooker', cat: 'Küche', name: 'Quooker / Heißwasser', code: 'QQ', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ef4444" font-family="monospace">100°</text>' },
+
     // Licht & Beschattung
     { id: 'spot-24', cat: 'Licht & Beschattung', name: 'Einbauspot 24V (DEEP)', code: 'SP24', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
     { id: 'spot-ip44', cat: 'Licht & Beschattung', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
@@ -335,7 +347,7 @@
     { id: 'reed', cat: 'Schränke & Rohr', name: 'Reed-Kontakt Fenster', code: 'RK', svg: '<rect x="10" y="14" width="20" height="12" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#22c55e"/>' },
   ];
 
-  const CATEGORIES = ['Alle', 'Steckdosen', 'Licht & Beschattung', 'KWL & Klima', 'Großgeräte & PV', 'Schränke & Rohr'];
+  const CATEGORIES = ['Alle', 'Steckdosen', 'Küche', 'Licht & Beschattung', 'KWL & Klima', 'Großgeräte & PV', 'Schränke & Rohr'];
 
   const state = {
     tool: 'select',
@@ -535,7 +547,9 @@
     if (state.symbols.length === 0 && state.cables.length === 0) {
       state.symbols = [
         { id: uid(), page: 1, type: 'tv-ans', x: 240, y: 120, rot: 0, label: 'TV', note: 'Wohnen' },
-        { id: uid(), page: 1, type: 'sd-4', x: 560, y: 180, rot: 0, label: 'Küche', note: 'Arbeitsfläche' },
+        { id: uid(), page: 1, type: 'kochfeld', x: 560, y: 180, rot: 0, label: 'KF', note: '400V' },
+        { id: uid(), page: 1, type: 'backofen', x: 630, y: 180, rot: 0, label: 'BO', note: 'Hochschrank' },
+        { id: uid(), page: 1, type: 'geschirrspueler', x: 700, y: 180, rot: 0, label: 'GS', note: 'Insel' },
         { id: uid(), page: 1, type: 'kwl-unit', x: 760, y: 520, rot: 0, label: 'LG450', note: 'Enthalpie' },
         { id: uid(), page: 1, type: 'pv-inv', x: 920, y: 520, rot: 0, label: 'WR', note: 'PV' },
         { id: uid(), page: 1, type: 'pv-bat', x: 990, y: 520, rot: 0, label: 'BAT', note: 'Speicher' },
@@ -636,6 +650,12 @@
       poly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' ')); poly.setAttribute('fill', 'none');
       poly.setAttribute('stroke', '#0284c7'); poly.setAttribute('stroke-width', String(3 * Math.max(0.65, sScale))); poly.setAttribute('stroke-dasharray', '6 4');
       svg.appendChild(poly);
+
+      state.draftCable.points.forEach(p => {
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.setAttribute('r', String(Math.max(3, 4.5 * sScale)));
+        dot.setAttribute('fill', '#0284c7'); svg.appendChild(dot);
+      });
     }
 
     if (state.draftCal) {
