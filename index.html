@@ -51,6 +51,7 @@
     .symbol-item.selected-symbol { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
     .plan-symbol-group { cursor: grab; }
     .plan-symbol-group:active { cursor: grabbing; }
+    .plan-symbol-group.is-locked { cursor: not-allowed; }
     .plan-symbol-group.is-selected .selection-ring { opacity: 1; }
     .selection-ring { opacity: 0; transition: opacity 0.12s ease; }
   </style>
@@ -63,7 +64,7 @@
       <div class="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-mono text-xs font-bold">⚡</div>
       <div class="leading-tight truncate mr-1">
         <div class="text-sm font-semibold text-white tracking-tight truncate">Elektroplan-Editor</div>
-        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617</div>
+        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617 · Layer & Kreise</div>
       </div>
 
       <label class="px-2.5 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium cursor-pointer transition shrink-0">
@@ -99,10 +100,10 @@
         <input id="jsonInput" type="file" accept="application/json,.json" class="hidden" />
       </label>
       <button id="exportJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Projekt als JSON sichern">JSON↓</button>
-      <button id="copyBomMdBtn" class="px-2 py-1.5 rounded-md bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 text-xs" title="Stückliste als Markdown in Zwischenablage kopieren (für Gemini)">KI-Kopieren</button>
-      <button id="exportBomMdBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste als Markdown herunterladen">MD↓</button>
-      <button id="exportBomJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste als JSON exportieren">BOM↓</button>
-      <button id="exportCsvBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200" title="Stückliste & Längen als CSV">CSV</button>
+      <button id="copyBomMdBtn" class="px-2 py-1.5 rounded-md bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 text-xs" title="Stückliste als Markdown in Zwischenablage kopieren">KI-Kopieren</button>
+      <button id="exportBomMdBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">MD↓</button>
+      <button id="exportBomJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">BOM↓</button>
+      <button id="exportCsvBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">CSV</button>
       <button id="exportPngBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">PNG</button>
       <button id="exportPdfBtn" class="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">PDF</button>
     </div>
@@ -115,6 +116,12 @@
         <button id="scopePageBtn" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">Seite</button>
         <button id="scopeAllBtn" class="px-2 py-0.5 rounded text-slate-400 hover:text-slate-200">Gesamt</button>
       </div>
+      <label class="flex items-center gap-1 text-slate-400">
+        Raum:
+        <select id="roomFilterSelect" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200">
+          <option value="__ALL__">Alle Räume</option>
+        </select>
+      </label>
       <span class="text-slate-300">Symbole: <strong id="countSymbols" class="text-white font-mono">0</strong></span>
       <span class="text-slate-300">Trassen: <strong id="countCables" class="text-white font-mono">0</strong></span>
       <span class="text-slate-300">Länge (netto): <strong id="totalMetersNet" class="text-sky-300 font-mono">–</strong></span>
@@ -122,14 +129,14 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Größe der platzierten Symbole im Verhältnis zum Plan">
+      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200">
         <span class="text-slate-400">Symbole:</span>
-        <input id="symbolScaleRange" type="range" min="30" max="150" step="5" value="60" class="w-20 accent-sky-400 cursor-pointer" />
+        <input id="symbolScaleRange" type="range" min="30" max="150" step="5" value="60" class="w-16 accent-sky-400 cursor-pointer" />
         <span id="symbolScaleLabel" class="font-mono text-sky-300 w-9 text-right">60%</span>
       </label>
-      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" title="Deckkraft des unterlegten PDF-Plans">
+      <label class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200">
         <span class="text-slate-400">PDF:</span>
-        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-20 accent-sky-400 cursor-pointer" />
+        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-16 accent-sky-400 cursor-pointer" />
         <span id="pdfOpacityLabel" class="font-mono text-sky-300 w-9 text-right">100%</span>
       </label>
       <button id="orthoToggleBtn" class="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/15 text-sky-300 font-mono">90° Ortho: AN</button>
@@ -162,13 +169,25 @@
   <!-- MAIN WORKSPACE -->
   <div class="flex-1 flex min-h-0 overflow-hidden">
 
-    <!-- LEFT: SYMBOL LIBRARY -->
-    <aside class="w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 min-h-0">
+    <!-- LEFT: SYMBOL LIBRARY + LAYER MANAGER -->
+    <aside class="w-76 w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 min-h-0">
       <div class="p-2.5 border-b border-slate-800 space-y-2">
         <input id="symbolSearch" type="text" placeholder="Symbol suchen (KF, BO, GS, TV, UV, PV)..." class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
         <div id="categoryTabs" class="flex flex-wrap gap-1"></div>
       </div>
-      <div id="symbolList" class="flex-1 overflow-y-auto custom-scroll p-2 grid grid-cols-2 gap-1.5 content-start"></div>
+      <div id="symbolList" class="overflow-y-auto custom-scroll p-2 grid grid-cols-2 gap-1.5 content-start max-h-[48%] border-b border-slate-800"></div>
+
+      <!-- LAYER MANAGER -->
+      <div class="flex-1 flex flex-col min-h-0">
+        <div class="px-2.5 py-2 border-b border-slate-800 flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Layer-Management</span>
+          <div class="flex items-center gap-1 text-[10px]">
+            <button id="layersAllOnBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Alle an</button>
+            <button id="layersUnlockAllBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Entsperren</button>
+          </div>
+        </div>
+        <div id="layerList" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1 text-xs"></div>
+      </div>
     </aside>
 
     <!-- CENTER: PLAN VIEWPORT -->
@@ -178,7 +197,7 @@
         <svg id="overlaySvg" class="absolute inset-0 w-full h-full pointer-events-auto"></svg>
       </div>
 
-      <div class="fixed bottom-4 left-80 z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700 rounded-lg p-1 shadow-lg text-xs">
+      <div class="fixed bottom-4 left-[21rem] z-20 flex items-center gap-1 bg-slate-900/95 border border-slate-700 rounded-lg p-1 shadow-lg text-xs">
         <button id="zoomOutBtn" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-200">−</button>
         <span id="zoomLabel" class="font-mono px-1.5 text-slate-300">100%</span>
         <button id="zoomInBtn" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-200">+</button>
@@ -186,20 +205,33 @@
       </div>
     </main>
 
-    <!-- RIGHT: INSPECTOR & SUMMARY -->
-    <aside class="w-80 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 min-h-0">
+    <!-- RIGHT: INSPECTOR, DEFAULTS & BOM -->
+    <aside class="w-88 w-96 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 min-h-0">
       <div class="p-3 border-b border-slate-800 flex items-center justify-between">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Eigenschaften & Stückliste</h2>
         <span id="selectionBadge" class="text-[11px] font-mono text-slate-400">Keine Auswahl</span>
       </div>
 
-      <div id="inspectorBody" class="p-3 space-y-3 border-b border-slate-800 text-xs">
-        <div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus, oder nutze <strong class="text-slate-200">Trasse</strong> bzw. <strong class="text-slate-200">Maßstab</strong>.</div>
+      <div id="inspectorBody" class="p-3 space-y-2.5 border-b border-slate-800 text-xs">
+        <div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>
       </div>
 
+      <!-- Standardvorgaben für neue Platzierungen & Trassen -->
       <div class="p-3 border-b border-slate-800 space-y-2 text-xs">
-        <div class="font-semibold text-slate-200">Trassen-Einstellungen (neu)</div>
+        <div class="font-semibold text-slate-200">Vorgaben (neu)</div>
         <div class="grid grid-cols-2 gap-1.5">
+          <input id="defaultRoomInput" list="roomSuggestions" type="text" placeholder="Raum (z.B. Küche)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          <input id="defaultCircuitInput" type="text" placeholder="Kreis (z.B. F12)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" />
+          <select id="defaultPhaseSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono">
+            <option value="–">Phase: –</option>
+            <option value="L1">L1</option>
+            <option value="L2">L2</option>
+            <option value="L3">L3</option>
+            <option value="3P">3P (400V)</option>
+          </select>
+          <input id="defaultBreakerInput" type="text" placeholder="Sicherung (z.B. B16)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
           <select id="newCableType" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
             <option value="NYM-J 3x2,5">NYM-J 3x2,5 (230V)</option>
             <option value="NYM-J 5x2,5">NYM-J 5x2,5 (400V)</option>
@@ -214,11 +246,25 @@
             <option value="PV-DC String">PV-DC String</option>
             <option value="KWL/Klima">KWL / Kühlleitung</option>
           </select>
-          <input id="newCableLabel" type="text" placeholder="Kreis / Notiz..." class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          <input id="newCableLabel" type="text" placeholder="Trasse / Kreis..." class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
         </div>
+        <datalist id="roomSuggestions">
+          <option value="Wohnen / Essen"></option>
+          <option value="Küche"></option>
+          <option value="Diele / Garderobe"></option>
+          <option value="Büro UG"></option>
+          <option value="Technik / HWR"></option>
+          <option value="Bad / WC"></option>
+          <option value="Schlafen / Kind"></option>
+          <option value="Außen / Terrasse"></option>
+        </datalist>
       </div>
 
       <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3 text-xs">
+        <div>
+          <div class="font-semibold text-slate-200 mb-1.5">Phasenverteilung (Kreise / Geräte)</div>
+          <div id="phaseSummary" class="grid grid-cols-5 gap-1 font-mono text-[11px]"></div>
+        </div>
         <div>
           <div class="font-semibold text-slate-200 mb-1.5">Symbol-Stückliste</div>
           <div id="bomSymbols" class="space-y-1"></div>
@@ -251,108 +297,135 @@
 (() => {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-  const DRAFT_STORAGE_KEY = 'elektroplan_editor_draft_v1';
+  const DRAFT_STORAGE_KEY = 'elektroplan_editor_draft_v2';
+
+  const LAYERS = [
+    { id: 'steckdosen', label: 'Steckdosen & Medien', color: '#38bdf8' },
+    { id: 'kueche', label: 'Küche', color: '#ef4444' },
+    { id: 'licht', label: 'Licht & Beschattung', color: '#facc15' },
+    { id: 'kwl', label: 'KWL & Klima', color: '#06b6d4' },
+    { id: 'pv_gross', label: 'Großgeräte & PV', color: '#f97316' },
+    { id: 'schraenke', label: 'Schränke & Rohr', color: '#a855f7' },
+    { id: 'trassen_strom', label: 'Trassen Strom / PV', color: '#fb923c' },
+    { id: 'trassen_rohr', label: 'Leerrohre / Reserve', color: '#eab308' },
+  ];
+
+  const CAT_TO_LAYER = {
+    'Steckdosen': 'steckdosen',
+    'Küche': 'kueche',
+    'Licht & Beschattung': 'licht',
+    'KWL & Klima': 'kwl',
+    'Großgeräte & PV': 'pv_gross',
+    'Schränke & Rohr': 'schraenke',
+  };
 
   const CABLE_STYLES = {
-    'NYM-J 3x2,5':      { color: '#38bdf8', dash: '' },
-    'NYM-J 5x2,5':      { color: '#f97316', dash: '' },
-    'NYM-J 5x10':       { color: '#ef4444', dash: '' },
-    'Loxone Tree':      { color: '#22c55e', dash: '8 4' },
-    'Cat.7 Duplex':     { color: '#a855f7', dash: '4 4' },
-    'Leerrohr M32':     { color: '#eab308', dash: '10 4' },
-    'Leerrohr M40':     { color: '#f59e0b', dash: '12 4' },
-    'Leerrohr M50':     { color: '#d97706', dash: '14 4' },
-    'LWL / Glasfaser':  { color: '#ec4899', dash: '6 3' },
-    'Reserve UG-OG':    { color: '#94a3b8', dash: '10 5 2 5' },
-    'PV-DC String':     { color: '#facc15', dash: '8 3' },
-    'KWL/Klima':        { color: '#06b6d4', dash: '6 3 2 3' },
+    'NYM-J 3x2,5':      { color: '#38bdf8', dash: '', layer: 'trassen_strom' },
+    'NYM-J 5x2,5':      { color: '#f97316', dash: '', layer: 'trassen_strom' },
+    'NYM-J 5x10':       { color: '#ef4444', dash: '', layer: 'trassen_strom' },
+    'Loxone Tree':      { color: '#22c55e', dash: '8 4', layer: 'trassen_strom' },
+    'Cat.7 Duplex':     { color: '#a855f7', dash: '4 4', layer: 'trassen_rohr' },
+    'Leerrohr M32':     { color: '#eab308', dash: '10 4', layer: 'trassen_rohr' },
+    'Leerrohr M40':     { color: '#f59e0b', dash: '12 4', layer: 'trassen_rohr' },
+    'Leerrohr M50':     { color: '#d97706', dash: '14 4', layer: 'trassen_rohr' },
+    'LWL / Glasfaser':  { color: '#ec4899', dash: '6 3', layer: 'trassen_rohr' },
+    'Reserve UG-OG':    { color: '#94a3b8', dash: '10 5 2 5', layer: 'trassen_rohr' },
+    'PV-DC String':     { color: '#facc15', dash: '8 3', layer: 'trassen_strom' },
+    'KWL/Klima':        { color: '#06b6d4', dash: '6 3 2 3', layer: 'trassen_rohr' },
   };
 
   const SYMBOLS = [
     // Steckdosen & Medien
-    { id: 'sd-1', cat: 'Steckdosen', name: 'Steckdose 1-fach', code: 'SD1', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16" y1="15" x2="16" y2="25" stroke="currentColor" stroke-width="2"/><line x1="24" y1="15" x2="24" y2="25" stroke="currentColor" stroke-width="2"/>' },
-    { id: 'sd-2', cat: 'Steckdosen', name: 'Doppelsteckdose', code: 'SD2', svg: '<circle cx="14" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="26" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' },
-    { id: 'sd-3', cat: 'Steckdosen', name: '3-fach Steckdose', code: 'SD3', svg: '<rect x="5" y="12" width="30" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">3x</text>' },
-    { id: 'sd-4', cat: 'Steckdosen', name: '4-fach Steckdose', code: 'SD4', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">4x</text>' },
-    { id: 'sd-5', cat: 'Steckdosen', name: '5-fach TV/Büro', code: 'SD5', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">5x</text>' },
-    { id: 'tv-ans', cat: 'Steckdosen', name: 'Fernseher / TV-Anschluss', code: 'TV', svg: '<rect x="5" y="9" width="30" height="19" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="15" y1="32" x2="25" y2="32" stroke="#38bdf8" stroke-width="2"/><line x1="20" y1="28" x2="20" y2="32" stroke="#38bdf8" stroke-width="2"/>' },
-    { id: 'sat-ans', cat: 'Steckdosen', name: 'SAT / Koax-Dose', code: 'SAT', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">SAT</text>' },
-    { id: 'sd-sw', cat: 'Steckdosen', name: 'SD schaltbar (Loxone)', code: 'SD-S', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="3" fill="#38bdf8"/>' },
-    { id: 'sd-usb', cat: 'Steckdosen', name: 'SD + USB-C', code: 'USB-C', svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">USB</text>' },
-    { id: 'sd-ip44', cat: 'Steckdosen', name: 'SD IP44/Außen', code: 'IP44', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#06b6d4" stroke-width="2"/><rect x="13" y="13" width="14" height="14" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
+    { id: 'sd-1', cat: 'Steckdosen', name: 'Steckdose 1-fach', code: 'SD1', phase: 'L1', breaker: 'B16', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16" y1="15" x2="16" y2="25" stroke="currentColor" stroke-width="2"/><line x1="24" y1="15" x2="24" y2="25" stroke="currentColor" stroke-width="2"/>' },
+    { id: 'sd-2', cat: 'Steckdosen', name: 'Doppelsteckdose', code: 'SD2', phase: 'L1', breaker: 'B16', svg: '<circle cx="14" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="26" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' },
+    { id: 'sd-3', cat: 'Steckdosen', name: '3-fach Steckdose', code: 'SD3', phase: 'L2', breaker: 'B16', svg: '<rect x="5" y="12" width="30" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">3x</text>' },
+    { id: 'sd-4', cat: 'Steckdosen', name: '4-fach Steckdose', code: 'SD4', phase: 'L2', breaker: 'B16', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">4x</text>' },
+    { id: 'sd-5', cat: 'Steckdosen', name: '5-fach TV/Büro', code: 'SD5', phase: 'L3', breaker: 'B16', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">5x</text>' },
+    { id: 'tv-ans', cat: 'Steckdosen', name: 'Fernseher / TV-Anschluss', code: 'TV', phase: '–', breaker: '–', svg: '<rect x="5" y="9" width="30" height="19" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="15" y1="32" x2="25" y2="32" stroke="#38bdf8" stroke-width="2"/><line x1="20" y1="28" x2="20" y2="32" stroke="#38bdf8" stroke-width="2"/>' },
+    { id: 'sat-ans', cat: 'Steckdosen', name: 'SAT / Koax-Dose', code: 'SAT', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">SAT</text>' },
+    { id: 'sd-sw', cat: 'Steckdosen', name: 'SD schaltbar (Loxone)', code: 'SD-S', phase: 'L1', breaker: 'B16', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="3" fill="#38bdf8"/>' },
+    { id: 'sd-usb', cat: 'Steckdosen', name: 'SD + USB-C', code: 'USB-C', phase: 'L2', breaker: 'B16', svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">USB</text>' },
+    { id: 'sd-ip44', cat: 'Steckdosen', name: 'SD IP44/Außen', code: 'IP44', phase: 'L3', breaker: 'B16', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#06b6d4" stroke-width="2"/><rect x="13" y="13" width="14" height="14" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
 
     // Küche
-    { id: 'kochfeld', cat: 'Küche', name: 'Kochfeld 400V (Induktion)', code: 'KF', svg: '<rect x="6" y="6" width="28" height="28" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><circle cx="15" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="15" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/>' },
-    { id: 'backofen', cat: 'Küche', name: 'Backofen', code: 'BO', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><rect x="11" y="15" width="18" height="13" rx="1" fill="none" stroke="#f97316" stroke-width="1.5"/><line x1="11" y1="11" x2="29" y2="11" stroke="#f97316" stroke-width="1.5"/>' },
-    { id: 'dampfgarer', cat: 'Küche', name: 'Dampfgarer / Steamer', code: 'DG', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M13 24 Q16 19 20 24 T27 24" fill="none" stroke="#06b6d4" stroke-width="1.8"/>' },
-    { id: 'geschirrspueler', cat: 'Küche', name: 'Geschirrspüler', code: 'GS', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="22" r="5" fill="none" stroke="#38bdf8" stroke-width="1.5"/><line x1="11" y1="12" x2="29" y2="12" stroke="#38bdf8" stroke-width="1.5"/>' },
-    { id: 'kuehlschrank', cat: 'Küche', name: 'Kühlschrank / Kühl-Kombi', code: 'KS', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><line x1="9" y1="22" x2="31" y2="22" stroke="#22c55e" stroke-width="1.5"/>' },
-    { id: 'gefrierschrank', cat: 'Küche', name: 'Gefrierschrank', code: 'GS-T', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#60a5fa" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#60a5fa" stroke-width="1.5"/>' },
-    { id: 'dunstabzug', cat: 'Küche', name: 'Dunstabzug / Bora', code: 'DA', svg: '<polygon points="8,24 14,11 26,11 32,24" fill="none" stroke="#cbd5e1" stroke-width="2"/><line x1="16" y1="29" x2="24" y2="29" stroke="#cbd5e1" stroke-width="2"/>' },
-    { id: 'kaffeevollautomat', cat: 'Küche', name: 'Kaffeevollautomat (Festwasser)', code: 'KA', svg: '<rect x="9" y="7" width="22" height="26" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><circle cx="20" cy="14" r="2" fill="#eab308"/><path d="M16 20 V26 M24 20 V26" stroke="#eab308" stroke-width="1.8"/>' },
-    { id: 'mikrowelle', cat: 'Küche', name: 'Einbaumikrowelle', code: 'MW', svg: '<rect x="5" y="10" width="30" height="20" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><rect x="9" y="14" width="16" height="12" fill="none" stroke="#fb923c" stroke-width="1.4"/><circle cx="30" cy="17" r="1.5" fill="#fb923c"/>' },
-    { id: 'quooker', cat: 'Küche', name: 'Quooker / Heißwasser', code: 'QQ', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ef4444" font-family="monospace">100°</text>' },
+    { id: 'kochfeld', cat: 'Küche', name: 'Kochfeld 400V (Induktion)', code: 'KF', phase: '3P', breaker: '3xB16', svg: '<rect x="6" y="6" width="28" height="28" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><circle cx="15" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="15" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="15" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/><circle cx="25" cy="25" r="3.5" fill="none" stroke="#ef4444" stroke-width="1.5"/>' },
+    { id: 'backofen', cat: 'Küche', name: 'Backofen', code: 'BO', phase: 'L1', breaker: 'B16', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><rect x="11" y="15" width="18" height="13" rx="1" fill="none" stroke="#f97316" stroke-width="1.5"/><line x1="11" y1="11" x2="29" y2="11" stroke="#f97316" stroke-width="1.5"/>' },
+    { id: 'dampfgarer', cat: 'Küche', name: 'Dampfgarer / Steamer', code: 'DG', phase: 'L2', breaker: 'B16', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M13 24 Q16 19 20 24 T27 24" fill="none" stroke="#06b6d4" stroke-width="1.8"/>' },
+    { id: 'geschirrspueler', cat: 'Küche', name: 'Geschirrspüler', code: 'GS', phase: 'L3', breaker: 'B16', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="22" r="5" fill="none" stroke="#38bdf8" stroke-width="1.5"/><line x1="11" y1="12" x2="29" y2="12" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'kuehlschrank', cat: 'Küche', name: 'Kühlschrank / Kühl-Kombi', code: 'KS', phase: 'L1', breaker: 'B16', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><line x1="9" y1="22" x2="31" y2="22" stroke="#22c55e" stroke-width="1.5"/>' },
+    { id: 'gefrierschrank', cat: 'Küche', name: 'Gefrierschrank', code: 'GS-T', phase: 'L2', breaker: 'B16', svg: '<rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#60a5fa" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#60a5fa" stroke-width="1.5"/>' },
+    { id: 'dunstabzug', cat: 'Küche', name: 'Dunstabzug / Bora', code: 'DA', phase: 'L3', breaker: 'B16', svg: '<polygon points="8,24 14,11 26,11 32,24" fill="none" stroke="#cbd5e1" stroke-width="2"/><line x1="16" y1="29" x2="24" y2="29" stroke="#cbd5e1" stroke-width="2"/>' },
+    { id: 'kaffeevollautomat', cat: 'Küche', name: 'Kaffeevollautomat', code: 'KA', phase: 'L1', breaker: 'B16', svg: '<rect x="9" y="7" width="22" height="26" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><circle cx="20" cy="14" r="2" fill="#eab308"/><path d="M16 20 V26 M24 20 V26" stroke="#eab308" stroke-width="1.8"/>' },
+    { id: 'mikrowelle', cat: 'Küche', name: 'Einbaumikrowelle', code: 'MW', phase: 'L2', breaker: 'B16', svg: '<rect x="5" y="10" width="30" height="20" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><rect x="9" y="14" width="16" height="12" fill="none" stroke="#fb923c" stroke-width="1.4"/><circle cx="30" cy="17" r="1.5" fill="#fb923c"/>' },
+    { id: 'quooker', cat: 'Küche', name: 'Quooker / Heißwasser', code: 'QQ', phase: 'L3', breaker: 'B16', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ef4444" font-family="monospace">100°</text>' },
 
     // Licht & Beschattung
-    { id: 'spot-24', cat: 'Licht & Beschattung', name: 'Einbauspot 24V (DEEP)', code: 'SP24', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
-    { id: 'spot-ip44', cat: 'Licht & Beschattung', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
-    { id: 'pendel', cat: 'Licht & Beschattung', name: 'Pendelauslass', code: 'PEN', svg: '<circle cx="20" cy="20" r="7" fill="none" stroke="#facc15" stroke-width="2"/><path d="M13 20 L27 20 M20 13 L20 27" stroke="#facc15" stroke-width="1.5"/>' },
-    { id: 'wand-ud', cat: 'Licht & Beschattung', name: 'Wandleuchte Up/Down', code: 'WUD', svg: '<rect x="14" y="13" width="12" height="14" fill="none" stroke="#facc15" stroke-width="2"/><path d="M20 13 L20 5 M20 27 L20 35" stroke="#facc15" stroke-width="2"/>' },
-    { id: 'led-strip', cat: 'Licht & Beschattung', name: 'LED-Streifen 24V', code: 'LED', svg: '<line x1="5" y1="20" x2="35" y2="20" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>' },
-    { id: 'raffstore', cat: 'Licht & Beschattung', name: 'Raffstore / Jalousie', code: 'RAF', svg: '<rect x="7" y="9" width="26" height="22" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="20" x2="31" y2="20" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#38bdf8" stroke-width="1.5"/>' },
-    { id: 'rollladen', cat: 'Licht & Beschattung', name: 'Rollladen-Anschluss', code: 'ROL', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M12 16 H28 M12 21 H28 M20 24 V29" stroke="#22c55e" stroke-width="1.6"/>' },
-    { id: 'wetter', cat: 'Licht & Beschattung', name: 'Wetterstation (Dach)', code: 'WST', svg: '<circle cx="20" cy="17" r="7" fill="none" stroke="#eab308" stroke-width="2"/><path d="M20 24 V34 M14 31 H26" stroke="#eab308" stroke-width="2"/>' },
-    { id: 'lox-btn', cat: 'Licht & Beschattung', name: 'Loxone Taster', code: 'LOX', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
-    { id: 'prs-lox', cat: 'Licht & Beschattung', name: 'Präsenzmelder Tree', code: 'PM', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
+    { id: 'spot-24', cat: 'Licht & Beschattung', name: 'Einbauspot 24V (DEEP)', code: 'SP24', phase: '–', breaker: '24V', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
+    { id: 'spot-ip44', cat: 'Licht & Beschattung', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', phase: 'L1', breaker: 'B10', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'pendel', cat: 'Licht & Beschattung', name: 'Pendelauslass', code: 'PEN', phase: 'L1', breaker: 'B10', svg: '<circle cx="20" cy="20" r="7" fill="none" stroke="#facc15" stroke-width="2"/><path d="M13 20 L27 20 M20 13 L20 27" stroke="#facc15" stroke-width="1.5"/>' },
+    { id: 'wand-ud', cat: 'Licht & Beschattung', name: 'Wandleuchte Up/Down', code: 'WUD', phase: 'L2', breaker: 'B10', svg: '<rect x="14" y="13" width="12" height="14" fill="none" stroke="#facc15" stroke-width="2"/><path d="M20 13 L20 5 M20 27 L20 35" stroke="#facc15" stroke-width="2"/>' },
+    { id: 'led-strip', cat: 'Licht & Beschattung', name: 'LED-Streifen 24V', code: 'LED', phase: '–', breaker: '24V', svg: '<line x1="5" y1="20" x2="35" y2="20" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>' },
+    { id: 'raffstore', cat: 'Licht & Beschattung', name: 'Raffstore / Jalousie', code: 'RAF', phase: 'L2', breaker: 'B16', svg: '<rect x="7" y="9" width="26" height="22" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="20" x2="31" y2="20" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'rollladen', cat: 'Licht & Beschattung', name: 'Rollladen-Anschluss', code: 'ROL', phase: 'L3', breaker: 'B16', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M12 16 H28 M12 21 H28 M20 24 V29" stroke="#22c55e" stroke-width="1.6"/>' },
+    { id: 'wetter', cat: 'Licht & Beschattung', name: 'Wetterstation (Dach)', code: 'WST', phase: '–', breaker: '24V', svg: '<circle cx="20" cy="17" r="7" fill="none" stroke="#eab308" stroke-width="2"/><path d="M20 24 V34 M14 31 H26" stroke="#eab308" stroke-width="2"/>' },
+    { id: 'lox-btn', cat: 'Licht & Beschattung', name: 'Loxone Taster', code: 'LOX', phase: '–', breaker: 'Tree', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
+    { id: 'prs-lox', cat: 'Licht & Beschattung', name: 'Präsenzmelder Tree', code: 'PM', phase: '–', breaker: 'Tree', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
 
     // KWL & Klima
-    { id: 'kwl-unit', cat: 'KWL & Klima', name: 'KWL Gerät (LG450)', code: 'KWL', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><line x1="7" y1="33" x2="33" y2="7" stroke="#06b6d4" stroke-width="2"/>' },
-    { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft innen', code: 'ZU', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
-    { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft innen', code: 'AB', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
-    { id: 'kwl-frisch', cat: 'KWL & Klima', name: 'Frischluft / Außenluft', code: 'AUL', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M11 20 L26 20 M21 15 L26 20 L21 25" fill="none" stroke="#22c55e" stroke-width="2"/>' },
-    { id: 'kwl-fort', cat: 'KWL & Klima', name: 'Fortluft (nach außen)', code: 'FOL', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><path d="M14 20 L29 20 M24 15 L29 20 L24 25" fill="none" stroke="#ef4444" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="26" stroke="#ef4444" stroke-width="2"/>' },
-    { id: 'kwl-ctu', cat: 'KWL & Klima', name: 'Combi-Turm CTU200', code: 'CTU', svg: '<polygon points="20,6 33,32 7,32" fill="none" stroke="#06b6d4" stroke-width="2"/>' },
-    { id: 'kwl-dwf', cat: 'KWL & Klima', name: 'Entfeuchter DWF250', code: 'DWF', svg: '<rect x="9" y="10" width="22" height="20" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M20 14 C16 20 16 24 20 26 C24 24 24 20 20 14 Z" fill="#06b6d4"/>' },
-    { id: 'kwl-fbs', cat: 'KWL & Klima', name: 'Filterbox FBSDM', code: 'FLT', svg: '<rect x="8" y="12" width="24" height="16" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="14" y1="12" x2="14" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="20" y1="12" x2="20" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="26" y1="12" x2="26" y2="28" stroke="#38bdf8" stroke-width="1.5"/>' },
-    { id: 'ac-split', cat: 'KWL & Klima', name: 'Klimagerät Split Innen', code: 'AC-I', svg: '<rect x="6" y="13" width="28" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="2"/><line x1="10" y1="22" x2="30" y2="22" stroke="#2dd4bf" stroke-width="1.5"/>' },
-    { id: 'ac-out', cat: 'KWL & Klima', name: 'Klima Außengerät', code: 'AC-A', svg: '<rect x="7" y="8" width="26" height="24" rx="2" fill="none" stroke="#2dd4bf" stroke-width="2"/><circle cx="20" cy="20" r="7" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>' },
-    { id: 'fancoil', cat: 'KWL & Klima', name: 'Fan-Coil / Kühlung', code: 'FC', svg: '<rect x="8" y="11" width="24" height="18" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#38bdf8" font-family="monospace">FC</text>' },
-    { id: 'hygro', cat: 'KWL & Klima', name: 'Hygrostat / Feuchte', code: 'RH%', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#2dd4bf" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#2dd4bf" font-family="monospace">%</text>' },
-    { id: 'cond-dn32', cat: 'KWL & Klima', name: 'Kondensat DN32', code: 'DN32', svg: '<circle cx="20" cy="20" r="9" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>' },
+    { id: 'kwl-unit', cat: 'KWL & Klima', name: 'KWL Gerät (LG450)', code: 'KWL', phase: 'L1', breaker: 'B16', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><line x1="7" y1="33" x2="33" y2="7" stroke="#06b6d4" stroke-width="2"/>' },
+    { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft innen', code: 'ZU', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
+    { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft innen', code: 'AB', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
+    { id: 'kwl-frisch', cat: 'KWL & Klima', name: 'Frischluft / Außenluft', code: 'AUL', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M11 20 L26 20 M21 15 L26 20 L21 25" fill="none" stroke="#22c55e" stroke-width="2"/>' },
+    { id: 'kwl-fort', cat: 'KWL & Klima', name: 'Fortluft (nach außen)', code: 'FOL', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#ef4444" stroke-width="2"/><path d="M14 20 L29 20 M24 15 L29 20 L24 25" fill="none" stroke="#ef4444" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="26" stroke="#ef4444" stroke-width="2"/>' },
+    { id: 'kwl-ctu', cat: 'KWL & Klima', name: 'Combi-Turm CTU200', code: 'CTU', phase: '–', breaker: '–', svg: '<polygon points="20,6 33,32 7,32" fill="none" stroke="#06b6d4" stroke-width="2"/>' },
+    { id: 'kwl-dwf', cat: 'KWL & Klima', name: 'Entfeuchter DWF250', code: 'DWF', phase: 'L2', breaker: 'B16', svg: '<rect x="9" y="10" width="22" height="20" fill="none" stroke="#06b6d4" stroke-width="2"/><path d="M20 14 C16 20 16 24 20 26 C24 24 24 20 20 14 Z" fill="#06b6d4"/>' },
+    { id: 'kwl-fbs', cat: 'KWL & Klima', name: 'Filterbox FBSDM', code: 'FLT', phase: '–', breaker: '–', svg: '<rect x="8" y="12" width="24" height="16" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="14" y1="12" x2="14" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="20" y1="12" x2="20" y2="28" stroke="#38bdf8" stroke-width="1.5"/><line x1="26" y1="12" x2="26" y2="28" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'ac-split', cat: 'KWL & Klima', name: 'Klimagerät Split Innen', code: 'AC-I', phase: 'L3', breaker: 'B16', svg: '<rect x="6" y="13" width="28" height="14" rx="2" fill="none" stroke="#2dd4bf" stroke-width="2"/><line x1="10" y1="22" x2="30" y2="22" stroke="#2dd4bf" stroke-width="1.5"/>' },
+    { id: 'ac-out', cat: 'KWL & Klima', name: 'Klima Außengerät', code: 'AC-A', phase: '3P', breaker: '3xB16', svg: '<rect x="7" y="8" width="26" height="24" rx="2" fill="none" stroke="#2dd4bf" stroke-width="2"/><circle cx="20" cy="20" r="7" fill="none" stroke="#2dd4bf" stroke-width="1.8"/>' },
+    { id: 'fancoil', cat: 'KWL & Klima', name: 'Fan-Coil / Kühlung', code: 'FC', phase: 'L1', breaker: 'B16', svg: '<rect x="8" y="11" width="24" height="18" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#38bdf8" font-family="monospace">FC</text>' },
+    { id: 'hygro', cat: 'KWL & Klima', name: 'Hygrostat / Feuchte', code: 'RH%', phase: '–', breaker: '24V', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#2dd4bf" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#2dd4bf" font-family="monospace">%</text>' },
+    { id: 'cond-dn32', cat: 'KWL & Klima', name: 'Kondensat DN32', code: 'DN32', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="9" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>' },
 
     // Großgeräte & PV/Speicher
-    { id: 'wm', cat: 'Großgeräte & PV', name: 'Waschmaschine', code: 'WM', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><circle cx="20" cy="22" r="7" fill="none" stroke="#f97316" stroke-width="2"/>' },
-    { id: 'tr', cat: 'Großgeräte & PV', name: 'Wärmepumpentrockner', code: 'TR', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><circle cx="20" cy="22" r="6" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="4 2"/>' },
-    { id: 'freezer', cat: 'Großgeräte & PV', name: 'Gefriertruhe (Notstrom)', code: 'TK', svg: '<rect x="6" y="11" width="28" height="18" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#60a5fa" font-family="monospace">TK</text>' },
-    { id: 'wp-400', cat: 'Großgeräte & PV', name: 'Wärmepumpe 400V', code: 'WP', svg: '<rect x="7" y="7" width="26" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#ef4444" font-family="monospace">WP</text>' },
-    { id: 'wallbox', cat: 'Großgeräte & PV', name: 'Wallbox 11kW', code: 'EV', svg: '<rect x="10" y="7" width="20" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">EV</text>' },
-    { id: 'pv-mod', cat: 'Großgeräte & PV', name: 'PV-Generator / Strings', code: 'PV', svg: '<rect x="6" y="9" width="28" height="22" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><line x1="15" y1="9" x2="15" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="25" y1="9" x2="25" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="6" y1="20" x2="34" y2="20" stroke="#eab308" stroke-width="1.5"/>' },
-    { id: 'pv-inv', cat: 'Großgeräte & PV', name: 'PV-Wechselrichter', code: 'WR', svg: '<rect x="7" y="8" width="26" height="24" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#eab308" font-family="monospace">WR</text>' },
-    { id: 'pv-bat', cat: 'Großgeräte & PV', name: 'Batteriespeicher (BESS)', code: 'BAT', svg: '<rect x="9" y="8" width="22" height="24" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><rect x="13" y="13" width="14" height="5" fill="#22c55e"/><rect x="13" y="21" width="14" height="5" fill="#22c55e"/>' },
-    { id: 'backup-sw', cat: 'Großgeräte & PV', name: 'Ersatzstrom / Umschaltung', code: 'ENW', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#facc15" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#facc15" font-family="monospace">NOT</text>' },
-    { id: 'jacuzzi', cat: 'Großgeräte & PV', name: 'Jacuzzi 400V Vorsorge', code: 'SPA', svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="#06b6d4" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
-    { id: 'heater-ir', cat: 'Großgeräte & PV', name: 'IR-Heizstrahler', code: 'IR', svg: '<rect x="7" y="14" width="26" height="12" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><path d="M12 30 Q16 27 20 30 T28 30" fill="none" stroke="#f97316" stroke-width="1.6"/>' },
+    { id: 'wm', cat: 'Großgeräte & PV', name: 'Waschmaschine', code: 'WM', phase: 'L1', breaker: 'B16', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><circle cx="20" cy="22" r="7" fill="none" stroke="#f97316" stroke-width="2"/>' },
+    { id: 'tr', cat: 'Großgeräte & PV', name: 'Wärmepumpentrockner', code: 'TR', phase: 'L2', breaker: 'B16', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><circle cx="20" cy="22" r="6" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="4 2"/>' },
+    { id: 'freezer', cat: 'Großgeräte & PV', name: 'Gefriertruhe (Notstrom)', code: 'TK', phase: 'L3', breaker: 'B16', svg: '<rect x="6" y="11" width="28" height="18" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#60a5fa" font-family="monospace">TK</text>' },
+    { id: 'wp-400', cat: 'Großgeräte & PV', name: 'Wärmepumpe 400V', code: 'WP', phase: '3P', breaker: '3xB16', svg: '<rect x="7" y="7" width="26" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#ef4444" font-family="monospace">WP</text>' },
+    { id: 'wallbox', cat: 'Großgeräte & PV', name: 'Wallbox 11kW', code: 'EV', phase: '3P', breaker: '3xB16', svg: '<rect x="10" y="7" width="20" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">EV</text>' },
+    { id: 'pv-mod', cat: 'Großgeräte & PV', name: 'PV-Generator / Strings', code: 'PV', phase: '–', breaker: 'DC', svg: '<rect x="6" y="9" width="28" height="22" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><line x1="15" y1="9" x2="15" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="25" y1="9" x2="25" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="6" y1="20" x2="34" y2="20" stroke="#eab308" stroke-width="1.5"/>' },
+    { id: 'pv-inv', cat: 'Großgeräte & PV', name: 'PV-Wechselrichter', code: 'WR', phase: '3P', breaker: '3xB20', svg: '<rect x="7" y="8" width="26" height="24" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#eab308" font-family="monospace">WR</text>' },
+    { id: 'pv-bat', cat: 'Großgeräte & PV', name: 'Batteriespeicher (BESS)', code: 'BAT', phase: '3P', breaker: '3xB20', svg: '<rect x="9" y="8" width="22" height="24" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><rect x="13" y="13" width="14" height="5" fill="#22c55e"/><rect x="13" y="21" width="14" height="5" fill="#22c55e"/>' },
+    { id: 'backup-sw', cat: 'Großgeräte & PV', name: 'Ersatzstrom / Umschaltung', code: 'ENW', phase: '3P', breaker: '3xC32', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#facc15" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#facc15" font-family="monospace">NOT</text>' },
+    { id: 'jacuzzi', cat: 'Großgeräte & PV', name: 'Jacuzzi 400V Vorsorge', code: 'SPA', phase: '3P', breaker: '3xB16', svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="#06b6d4" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
+    { id: 'heater-ir', cat: 'Großgeräte & PV', name: 'IR-Heizstrahler', code: 'IR', phase: 'L2', breaker: 'B16', svg: '<rect x="7" y="14" width="26" height="12" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><path d="M12 30 Q16 27 20 30 T28 30" fill="none" stroke="#f97316" stroke-width="1.6"/>' },
 
     // Schränke, Netz & Leerrohre
-    { id: 'zaehler', cat: 'Schränke & Rohr', name: 'Zähler- / HAK-Schrank', code: 'ZÄ', svg: '<rect x="7" y="6" width="26" height="28" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">ZÄ</text>' },
-    { id: 'vert', cat: 'Schränke & Rohr', name: 'Haupt-/Geschoss-Verteiler', code: 'UV', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#f87171" stroke-width="2"/><line x1="8" y1="13" x2="32" y2="13" stroke="#f87171" stroke-width="1.5"/><text x="20" y="26" text-anchor="middle" font-size="8" fill="#f87171" font-family="monospace">UV</text>' },
-    { id: 'lox-rack', cat: 'Schränke & Rohr', name: 'Loxone Schaltschrank', code: 'LOX-S', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#22c55e" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#22c55e" font-family="monospace">LOX</text>' },
-    { id: 'net-rack', cat: 'Schränke & Rohr', name: 'Netzwerkschrank (19")', code: 'RACK', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#a855f7" stroke-width="2"/><line x1="11" y1="12" x2="29" y2="12" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="18" x2="29" y2="18" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="24" x2="29" y2="24" stroke="#a855f7" stroke-width="1.5"/>' },
-    { id: 'lan-dup', cat: 'Schränke & Rohr', name: 'LAN Duplex Cat.7', code: 'LAN', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">CAT7</text>' },
-    { id: 'wifi-ap', cat: 'Schränke & Rohr', name: 'WLAN Access Point', code: 'AP', svg: '<circle cx="20" cy="24" r="3" fill="#a855f7"/><path d="M13 18 A10 10 0 0 1 27 18" fill="none" stroke="#a855f7" stroke-width="2"/>' },
-    { id: 'lwl-pipe', cat: 'Schränke & Rohr', name: 'Leerrohr Glasfaser (LWL)', code: 'LWL', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#ec4899" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ec4899" font-family="monospace">LWL</text>' },
-    { id: 'pipe-m40', cat: 'Schränke & Rohr', name: 'Leerrohr M32/M40', code: 'M40', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#eab308" font-family="monospace">M40</text>' },
-    { id: 'pipe-m50', cat: 'Schränke & Rohr', name: 'Reserve UG→OG (M40/M50)', code: 'M50↑', svg: '<rect x="8" y="8" width="24" height="24" rx="2" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/><path d="M20 27 V13 M15 18 L20 13 L25 18" fill="none" stroke="#e2e8f0" stroke-width="2"/>' },
-    { id: 'rev-30', cat: 'Schränke & Rohr', name: 'Revisionsklappe 30x30', code: 'REV', svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#cbd5e1" font-family="monospace">REV</text>' },
-    { id: 'reed', cat: 'Schränke & Rohr', name: 'Reed-Kontakt Fenster', code: 'RK', svg: '<rect x="10" y="14" width="20" height="12" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#22c55e"/>' },
+    { id: 'zaehler', cat: 'Schränke & Rohr', name: 'Zähler- / HAK-Schrank', code: 'ZÄ', phase: '3P', breaker: 'SLS', svg: '<rect x="7" y="6" width="26" height="28" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">ZÄ</text>' },
+    { id: 'vert', cat: 'Schränke & Rohr', name: 'Haupt-/Geschoss-Verteiler', code: 'UV', phase: '3P', breaker: 'FI/LS', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#f87171" stroke-width="2"/><line x1="8" y1="13" x2="32" y2="13" stroke="#f87171" stroke-width="1.5"/><text x="20" y="26" text-anchor="middle" font-size="8" fill="#f87171" font-family="monospace">UV</text>' },
+    { id: 'lox-rack', cat: 'Schränke & Rohr', name: 'Loxone Schaltschrank', code: 'LOX-S', phase: '–', breaker: '24V', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#22c55e" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#22c55e" font-family="monospace">LOX</text>' },
+    { id: 'net-rack', cat: 'Schränke & Rohr', name: 'Netzwerkschrank (19")', code: 'RACK', phase: 'L1', breaker: 'B16', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#a855f7" stroke-width="2"/><line x1="11" y1="12" x2="29" y2="12" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="18" x2="29" y2="18" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="24" x2="29" y2="24" stroke="#a855f7" stroke-width="1.5"/>' },
+    { id: 'lan-dup', cat: 'Schränke & Rohr', name: 'LAN Duplex Cat.7', code: 'LAN', phase: '–', breaker: '–', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">CAT7</text>' },
+    { id: 'wifi-ap', cat: 'Schränke & Rohr', name: 'WLAN Access Point', code: 'AP', phase: '–', breaker: 'PoE', svg: '<circle cx="20" cy="24" r="3" fill="#a855f7"/><path d="M13 18 A10 10 0 0 1 27 18" fill="none" stroke="#a855f7" stroke-width="2"/>' },
+    { id: 'lwl-pipe', cat: 'Schränke & Rohr', name: 'Leerrohr Glasfaser (LWL)', code: 'LWL', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#ec4899" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ec4899" font-family="monospace">LWL</text>' },
+    { id: 'pipe-m40', cat: 'Schränke & Rohr', name: 'Leerrohr M32/M40', code: 'M40', phase: '–', breaker: '–', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#eab308" font-family="monospace">M40</text>' },
+    { id: 'pipe-m50', cat: 'Schränke & Rohr', name: 'Reserve UG→OG (M40/M50)', code: 'M50↑', phase: '–', breaker: '–', svg: '<rect x="8" y="8" width="24" height="24" rx="2" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/><path d="M20 27 V13 M15 18 L20 13 L25 18" fill="none" stroke="#e2e8f0" stroke-width="2"/>' },
+    { id: 'rev-30', cat: 'Schränke & Rohr', name: 'Revisionsklappe 30x30', code: 'REV', phase: '–', breaker: '–', svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#cbd5e1" font-family="monospace">REV</text>' },
+    { id: 'reed', cat: 'Schränke & Rohr', name: 'Reed-Kontakt Fenster', code: 'RK', phase: '–', breaker: 'Tree', svg: '<rect x="10" y="14" width="20" height="12" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#22c55e"/>' },
   ];
 
   const CATEGORIES = ['Alle', 'Steckdosen', 'Küche', 'Licht & Beschattung', 'KWL & Klima', 'Großgeräte & PV', 'Schränke & Rohr'];
+
+  function makeDefaultLayers() {
+    const out = {};
+    LAYERS.forEach(l => { out[l.id] = { visible: true, locked: false }; });
+    return out;
+  }
 
   const state = {
     tool: 'select',
     activeCategory: 'Alle',
     selectedSymbolType: SYMBOLS[0].id,
+    roomFilter: '__ALL__',
     zoom: 1,
     symbolScale: 0.6,
     pdfOpacity: 1,
@@ -365,6 +438,7 @@
     pageHeight: 780,
     pdfDoc: null,
     scales: {},
+    layers: makeDefaultLayers(),
     symbols: [],
     cables: [],
     selectedId: null,
@@ -392,8 +466,11 @@
     symbolList: document.getElementById('symbolList'),
     categoryTabs: document.getElementById('categoryTabs'),
     symbolSearch: document.getElementById('symbolSearch'),
+    layerList: document.getElementById('layerList'),
+    roomFilterSelect: document.getElementById('roomFilterSelect'),
     inspectorBody: document.getElementById('inspectorBody'),
     selectionBadge: document.getElementById('selectionBadge'),
+    phaseSummary: document.getElementById('phaseSummary'),
     bomSymbols: document.getElementById('bomSymbols'),
     bomCables: document.getElementById('bomCables'),
     countSymbols: document.getElementById('countSymbols'),
@@ -416,6 +493,10 @@
 
   function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
   function getSymbolDef(type) { return SYMBOLS.find(s => s.id === type) || SYMBOLS[0]; }
+  function getSymbolLayer(sym) { return sym.layer || CAT_TO_LAYER[getSymbolDef(sym.type).cat] || 'steckdosen'; }
+  function getCableLayer(c) { return c.layer || (CABLE_STYLES[c.type]?.layer) || 'trassen_strom'; }
+  function isLayerVisible(layerId) { return state.layers[layerId]?.visible !== false; }
+  function isLayerLocked(layerId) { return state.layers[layerId]?.locked === true; }
 
   function showToast(msg) {
     els.toast.textContent = msg;
@@ -427,7 +508,7 @@
   function saveDraft() {
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
-        scales: state.scales, symbols: state.symbols, cables: state.cables,
+        scales: state.scales, layers: state.layers, symbols: state.symbols, cables: state.cables,
         symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity, reserveFactor: state.reserveFactor, savedAt: Date.now(),
       }));
     } catch (_) {}
@@ -453,25 +534,30 @@
   }
 
   function pushUndo() {
-    state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
+    state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales, layers: state.layers }));
     if (state.undoStack.length > 50) state.undoStack.shift();
     state.redoStack = []; markDirty(); updateUndoRedoButtons();
   }
 
+  function applySnapshot(snap) {
+    state.symbols = snap.symbols || [];
+    state.cables = snap.cables || [];
+    state.scales = snap.scales || {};
+    state.layers = { ...makeDefaultLayers(), ...(snap.layers || {}) };
+    state.selectedId = null; state.selectedKind = null;
+    markDirty(); updateUndoRedoButtons(); renderAll();
+  }
+
   function undo() {
     if (!state.undoStack.length) return;
-    state.redoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
-    const snap = JSON.parse(state.undoStack.pop());
-    state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
-    state.selectedId = null; state.selectedKind = null; markDirty(); updateUndoRedoButtons(); renderAll();
+    state.redoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales, layers: state.layers }));
+    applySnapshot(JSON.parse(state.undoStack.pop()));
   }
 
   function redo() {
     if (!state.redoStack.length) return;
-    state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
-    const snap = JSON.parse(state.redoStack.pop());
-    state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
-    state.selectedId = null; state.selectedKind = null; markDirty(); updateUndoRedoButtons(); renderAll();
+    state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales, layers: state.layers }));
+    applySnapshot(JSON.parse(state.redoStack.pop()));
   }
 
   function updateUndoRedoButtons() {
@@ -515,6 +601,12 @@
     return (!ppm || ppm <= 0) ? null : px / ppm;
   }
 
+  function getCableMeters(cable) {
+    const base = pxToMeters(polylinePxLength(cable.points), cable.page);
+    if (base == null) return null;
+    return base + (Number(cable.verticalM) || 0);
+  }
+
   function applyZoom(newZoom) {
     const clamped = Math.max(0.25, Math.min(4.0, Number(newZoom.toFixed(2))));
     state.zoom = clamped;
@@ -546,18 +638,18 @@
 
     if (state.symbols.length === 0 && state.cables.length === 0) {
       state.symbols = [
-        { id: uid(), page: 1, type: 'tv-ans', x: 240, y: 120, rot: 0, label: 'TV', note: 'Wohnen' },
-        { id: uid(), page: 1, type: 'kochfeld', x: 560, y: 180, rot: 0, label: 'KF', note: '400V' },
-        { id: uid(), page: 1, type: 'backofen', x: 630, y: 180, rot: 0, label: 'BO', note: 'Hochschrank' },
-        { id: uid(), page: 1, type: 'geschirrspueler', x: 700, y: 180, rot: 0, label: 'GS', note: 'Insel' },
-        { id: uid(), page: 1, type: 'kwl-unit', x: 760, y: 520, rot: 0, label: 'LG450', note: 'Enthalpie' },
-        { id: uid(), page: 1, type: 'pv-inv', x: 920, y: 520, rot: 0, label: 'WR', note: 'PV' },
-        { id: uid(), page: 1, type: 'pv-bat', x: 990, y: 520, rot: 0, label: 'BAT', note: 'Speicher' },
-        { id: uid(), page: 1, type: 'net-rack', x: 840, y: 630, rot: 0, label: 'RACK', note: '19"' },
-        { id: uid(), page: 1, type: 'raffstore', x: 180, y: 260, rot: 0, label: 'RAF', note: 'West' },
+        { id: uid(), page: 1, type: 'tv-ans', x: 240, y: 120, rot: 0, label: 'TV', room: 'Wohnen / Essen', circuit: 'F04', phase: 'L1', breaker: 'B16', heightM: 0.6, note: '' },
+        { id: uid(), page: 1, type: 'kochfeld', x: 560, y: 180, rot: 0, label: 'KF', room: 'Küche', circuit: 'F01', phase: '3P', breaker: '3xB16', heightM: 0.9, note: '400V' },
+        { id: uid(), page: 1, type: 'backofen', x: 630, y: 180, rot: 0, label: 'BO', room: 'Küche', circuit: 'F02', phase: 'L1', breaker: 'B16', heightM: 1.1, note: 'Hochschrank' },
+        { id: uid(), page: 1, type: 'geschirrspueler', x: 700, y: 180, rot: 0, label: 'GS', room: 'Küche', circuit: 'F03', phase: 'L2', breaker: 'B16', heightM: 0.5, note: 'Insel' },
+        { id: uid(), page: 1, type: 'kwl-unit', x: 760, y: 520, rot: 0, label: 'LG450', room: 'Technik / HWR', circuit: 'F21', phase: 'L1', breaker: 'B16', heightM: 1.8, note: 'Enthalpie' },
+        { id: uid(), page: 1, type: 'pv-inv', x: 920, y: 520, rot: 0, label: 'WR', room: 'Technik / HWR', circuit: 'F25', phase: '3P', breaker: '3xB20', heightM: 1.5, note: 'PV' },
+        { id: uid(), page: 1, type: 'pv-bat', x: 990, y: 520, rot: 0, label: 'BAT', room: 'Technik / HWR', circuit: 'F26', phase: '3P', breaker: '3xB20', heightM: 0.2, note: 'Speicher' },
+        { id: uid(), page: 1, type: 'net-rack', x: 840, y: 630, rot: 0, label: 'RACK', room: 'Technik / HWR', circuit: 'F30', phase: 'L3', breaker: 'B16', heightM: 1.2, note: '19"' },
+        { id: uid(), page: 1, type: 'raffstore', x: 180, y: 260, rot: 0, label: 'RAF', room: 'Wohnen / Essen', circuit: 'F11', phase: 'L2', breaker: 'B16', heightM: 2.2, note: 'West' },
       ];
       state.cables = [
-        { id: uid(), page: 1, type: 'Reserve UG-OG', label: 'Steigzone M50', points: [{ x: 840, y: 630 }, { x: 840, y: 200 }] },
+        { id: uid(), page: 1, type: 'Reserve UG-OG', label: 'Steigzone M50', room: 'Technik / HWR', circuit: 'ST-01', verticalM: 3.0, points: [{ x: 840, y: 630 }, { x: 840, y: 200 }] },
       ];
     }
     applyPdfOpacity(state.pdfOpacity); applyZoom(state.zoom); renderAll();
@@ -595,27 +687,69 @@
     const filtered = SYMBOLS.filter(s => (state.activeCategory === 'Alle' || s.cat === state.activeCategory) && (!q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.cat.toLowerCase().includes(q)));
     els.symbolList.innerHTML = filtered.map(s => `
       <button data-sym="${s.id}" class="symbol-item ${state.selectedSymbolType === s.id ? 'selected-symbol' : ''} flex flex-col items-center p-2 rounded-lg bg-slate-800/70 border border-slate-700/80 hover:border-sky-400/60 text-center transition">
-        <svg viewBox="0 0 40 40" class="w-8 h-8 text-slate-100">${s.svg}</svg>
+        <svg viewBox="0 0 40 40" class="w-7 h-7 text-slate-100">${s.svg}</svg>
         <span class="text-[11px] font-medium text-slate-200 leading-tight mt-1">${s.name}</span>
-        <span class="text-[9px] font-mono text-slate-400">${s.code}</span>
+        <span class="text-[9px] font-mono text-slate-400">${s.code} · ${s.phase}</span>
       </button>
     `).join('');
     els.symbolList.querySelectorAll('.symbol-item').forEach(btn => btn.addEventListener('click', () => { state.selectedSymbolType = btn.dataset.sym; setTool('place'); renderSymbolLibrary(); }));
+  }
+
+  function renderLayerManager() {
+    els.layerList.innerHTML = LAYERS.map(layer => {
+      const cfg = state.layers[layer.id] || { visible: true, locked: false };
+      return `
+        <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-slate-800/75 border border-slate-700/70">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${layer.color}"></span>
+            <span class="truncate text-slate-200 ${cfg.visible ? '' : 'line-through opacity-50'}">${layer.label}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-layer-vis="${layer.id}" class="px-1.5 py-0.5 rounded text-[10px] font-mono ${cfg.visible ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-700 text-slate-400'}" title="Ein-/Ausblenden">${cfg.visible ? 'AN' : 'AUS'}</button>
+            <button data-layer-lock="${layer.id}" class="px-1.5 py-0.5 rounded text-[10px] font-mono ${cfg.locked ? 'bg-amber-500/25 text-amber-300' : 'bg-slate-700 text-slate-400'}" title="Sperren / Entsperren">${cfg.locked ? '🔒' : '🔓'}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    els.layerList.querySelectorAll('[data-layer-vis]').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.layerVis;
+      state.layers[id].visible = !state.layers[id].visible;
+      saveDraft(); renderAll();
+    }));
+    els.layerList.querySelectorAll('[data-layer-lock]').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.layerLock;
+      state.layers[id].locked = !state.layers[id].locked;
+      saveDraft(); renderOverlay(); renderLayerManager();
+    }));
+  }
+
+  function renderRoomFilter() {
+    const rooms = new Set();
+    state.symbols.forEach(s => s.room && rooms.add(s.room));
+    state.cables.forEach(c => c.room && rooms.add(c.room));
+    const current = state.roomFilter;
+    els.roomFilterSelect.innerHTML = `<option value="__ALL__">Alle Räume</option>` + [...rooms].sort().map(r => `<option value="${r}" ${r === current ? 'selected' : ''}>${r}</option>`).join('');
+  }
+
+  function matchesRoomFilter(item) {
+    if (state.roomFilter === '__ALL__') return true;
+    return (item.room || '') === state.roomFilter;
   }
 
   function renderOverlay() {
     const svg = els.overlaySvg; svg.innerHTML = '';
     const sScale = state.symbolScale;
 
-    state.cables.filter(c => c.page === state.currentPage).forEach(c => {
+    state.cables.filter(c => c.page === state.currentPage && isLayerVisible(getCableLayer(c))).forEach(c => {
       const st = CABLE_STYLES[c.type] || { color: '#38bdf8', dash: '' };
+      const locked = isLayerLocked(getCableLayer(c));
       const isSel = state.selectedKind === 'cable' && state.selectedId === c.id;
       const ptsStr = c.points.map(p => `${p.x},${p.y}`).join(' ');
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.dataset.cableId = c.id;
 
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       hit.setAttribute('points', ptsStr); hit.setAttribute('fill', 'none'); hit.setAttribute('stroke', 'transparent');
-      hit.setAttribute('stroke-width', String(Math.max(10, 14 * sScale))); hit.style.cursor = 'pointer'; g.appendChild(hit);
+      hit.setAttribute('stroke-width', String(Math.max(10, 14 * sScale))); hit.style.cursor = locked ? 'not-allowed' : 'pointer'; g.appendChild(hit);
 
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       line.setAttribute('points', ptsStr); line.setAttribute('fill', 'none'); line.setAttribute('stroke', isSel ? '#f43f5e' : st.color);
@@ -623,17 +757,19 @@
       if (st.dash) line.setAttribute('stroke-dasharray', st.dash);
       line.setAttribute('stroke-linejoin', 'round'); line.setAttribute('stroke-linecap', 'round'); g.appendChild(line);
 
-      const pxLen = polylinePxLength(c.points), mLen = pxToMeters(pxLen, c.page);
+      const mLen = getCableMeters(c);
+      const pxLen = polylinePxLength(c.points);
       const mid = c.points[Math.floor(c.points.length / 2)] || c.points[0];
       if (mid) {
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', mid.x + 6 * sScale); txt.setAttribute('y', mid.y - 6 * sScale);
         txt.setAttribute('fill', '#0f172a'); txt.setAttribute('font-size', String(Math.max(8, 11 * sScale)));
         txt.setAttribute('font-family', 'JetBrains Mono, monospace'); txt.setAttribute('font-weight', '600');
-        txt.textContent = `${c.label || c.type} (${mLen != null ? `${mLen.toFixed(1)}m` : `${Math.round(pxLen)}px`})`;
+        const tag = [c.circuit, c.label || c.type].filter(Boolean).join(' ');
+        txt.textContent = `${tag} (${mLen != null ? `${mLen.toFixed(1)}m` : `${Math.round(pxLen)}px`})`;
         g.appendChild(txt);
       }
-      if (isSel) {
+      if (isSel && !locked) {
         c.points.forEach((pt, idx) => {
           const handle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           handle.setAttribute('cx', pt.x); handle.setAttribute('cy', pt.y); handle.setAttribute('r', String(Math.max(4, 6 * sScale)));
@@ -666,11 +802,14 @@
       svg.appendChild(line);
     }
 
-    state.symbols.filter(s => s.page === state.currentPage).forEach(sym => {
+    state.symbols.filter(s => s.page === state.currentPage && isLayerVisible(getSymbolLayer(s))).forEach(sym => {
       const def = getSymbolDef(sym.type);
+      const locked = isLayerLocked(getSymbolLayer(sym));
       const isSel = state.selectedKind === 'symbol' && state.selectedId === sym.id;
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.classList.add('plan-symbol-group'); if (isSel) g.classList.add('is-selected');
+      g.classList.add('plan-symbol-group');
+      if (isSel) g.classList.add('is-selected');
+      if (locked) g.classList.add('is-locked');
       g.dataset.symbolId = sym.id;
       g.setAttribute('transform', `translate(${sym.x},${sym.y}) scale(${sScale}) rotate(${sym.rot || 0})`);
 
@@ -681,112 +820,247 @@
       bg.setAttribute('r', '17'); bg.setAttribute('fill', 'rgba(255,255,255,0.92)'); g.appendChild(bg);
       const inner = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       inner.setAttribute('transform', 'translate(-20,-20)'); inner.setAttribute('color', '#0f172a'); inner.innerHTML = def.svg; g.appendChild(inner);
+
       const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       lbl.setAttribute('y', '28'); lbl.setAttribute('text-anchor', 'middle'); lbl.setAttribute('font-size', '10');
       lbl.setAttribute('font-family', 'JetBrains Mono, monospace'); lbl.setAttribute('font-weight', '600'); lbl.setAttribute('fill', '#0f172a');
-      lbl.textContent = sym.label || def.code; g.appendChild(lbl);
+      const sub = [sym.label || def.code, sym.circuit ? `[${sym.circuit}]` : ''].filter(Boolean).join(' ');
+      lbl.textContent = sub; g.appendChild(lbl);
       svg.appendChild(g);
     });
   }
 
+  function getFilteredItems() {
+    const syms = (state.countScope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols)
+      .filter(s => isLayerVisible(getSymbolLayer(s)) && matchesRoomFilter(s));
+    const cabs = (state.countScope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables)
+      .filter(c => isLayerVisible(getCableLayer(c)) && matchesRoomFilter(c));
+    return { syms, cabs };
+  }
+
   function getBomData(scope = state.countScope) {
-    const syms = scope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
-    const cabs = scope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
+    const syms = (scope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols)
+      .filter(s => isLayerVisible(getSymbolLayer(s)) && matchesRoomFilter(s));
+    const cabs = (scope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables)
+      .filter(c => isLayerVisible(getCableLayer(c)) && matchesRoomFilter(c));
+
     const symMap = new Map();
-    syms.forEach(s => { const def = getSymbolDef(s.type); const cur = symMap.get(s.type) || { code: def.code, name: def.name, cat: def.cat, count: 0 }; cur.count += 1; symMap.set(s.type, cur); });
+    syms.forEach(s => {
+      const def = getSymbolDef(s.type);
+      const cur = symMap.get(s.type) || { code: def.code, name: def.name, cat: def.cat, count: 0 };
+      cur.count += 1; symMap.set(s.type, cur);
+    });
+
     const cabMap = new Map();
     cabs.forEach(c => {
-      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
+      const px = polylinePxLength(c.points);
+      const m = getCableMeters(c);
       const cur = cabMap.get(c.type) || { type: c.type, count: 0, px: 0, m: 0, hasM: false };
       cur.count += 1; cur.px += px; if (m != null) { cur.m += m; cur.hasM = true; } cabMap.set(c.type, cur);
     });
-    const cableDetails = cabs.map(c => {
-      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
-      return { page: c.page, type: c.type, label: c.label || '-', netM: m != null ? Number(m.toFixed(2)) : null, resM: m != null ? Number((m * state.reserveFactor).toFixed(2)) : null, px: Math.round(px), net: m != null ? `${m.toFixed(2)} m` : `${Math.round(px)} px`, res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '–' };
+
+    const phases = { L1: 0, L2: 0, L3: 0, '3P': 0, '–': 0 };
+    syms.forEach(s => {
+      const p = s.phase || getSymbolDef(s.type).phase || '–';
+      phases[p] = (phases[p] || 0) + 1;
     });
-    return { scope, reservePct: Math.round((state.reserveFactor - 1) * 100), scalePxPerMeter: state.scales[state.currentPage] || null, symbols: [...symMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), cables: [...cabMap.values()].sort((a, b) => a.type.localeCompare(b.type)), cableDetails };
+
+    const cableDetails = cabs.map(c => {
+      const px = polylinePxLength(c.points);
+      const m = getCableMeters(c);
+      return {
+        page: c.page, type: c.type, room: c.room || '-', circuit: c.circuit || '-', label: c.label || '-',
+        verticalM: Number(c.verticalM) || 0,
+        netM: m != null ? Number(m.toFixed(2)) : null,
+        resM: m != null ? Number((m * state.reserveFactor).toFixed(2)) : null,
+        px: Math.round(px),
+        net: m != null ? `${m.toFixed(2)} m` : `${Math.round(px)} px`,
+        res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '–',
+      };
+    });
+
+    return {
+      scope, roomFilter: state.roomFilter,
+      reservePct: Math.round((state.reserveFactor - 1) * 100),
+      scalePxPerMeter: state.scales[state.currentPage] || null,
+      phases,
+      symbols: [...symMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+      cables: [...cabMap.values()].sort((a, b) => a.type.localeCompare(b.type)),
+      cableDetails,
+    };
   }
 
   function buildBomMarkdown(scope = state.countScope) {
     const bom = getBomData(scope);
     return [
-      `# Elektroplan Stückliste (${scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt'})`,
+      `# Elektroplan Stückliste (${scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt'} · Raum: ${bom.roomFilter === '__ALL__' ? 'Alle' : bom.roomFilter})`,
       `- Maßstab Seite ${state.currentPage}: ${bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert'}`,
+      `- Phasenverteilung: L1=${bom.phases.L1}, L2=${bom.phases.L2}, L3=${bom.phases.L3}, 3P=${bom.phases['3P']}`,
       `- Reserve: +${bom.reservePct}%`, '',
       '## 1. Symbole / Geräte', '| Code | Bezeichnung | Kategorie | Anzahl |', '|---|---|---|---:|',
       ...bom.symbols.map(s => `| ${s.code} | ${s.name} | ${s.cat} | ${s.count} |`), '',
       '## 2. Leitungen / Trassen (Summen)', `| Typ | Anzahl | Netto (m) | Mit +${bom.reservePct}% (m) |`, '|---|---:|---:|---:|',
       ...bom.cables.map(c => `| ${c.type} | ${c.count} | ${c.hasM ? c.m.toFixed(2) : `${Math.round(c.px)} px`} | ${c.hasM ? (c.m * state.reserveFactor).toFixed(2) : '–'} |`), '',
-      '## 3. Einzelne Trassen', '| Seite | Typ | Bezeichnung | Netto | Mit Reserve |', '|---:|---|---|---:|---:|',
-      ...bom.cableDetails.map(d => `| ${d.page} | ${d.type} | ${d.label} | ${d.net} | ${d.res} |`),
+      '## 3. Einzelne Trassen', '| S. | Raum | Kreis | Typ | Bezeichnung | Vert. | Netto | Mit Reserve |', '|---:|---|---|---|---|---:|---:|---:|',
+      ...bom.cableDetails.map(d => `| ${d.page} | ${d.room} | ${d.circuit} | ${d.type} | ${d.label} | ${d.verticalM.toFixed(1)}m | ${d.net} | ${d.res} |`),
     ].join('\n');
   }
 
   function renderStatsAndBom() {
-    const syms = state.countScope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
-    const cabs = state.countScope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
-    els.countSymbols.textContent = syms.length; els.countCables.textContent = cabs.length;
-    let totalM = 0, hasUnscaled = false; const cableSums = {};
+    const { syms, cabs } = getFilteredItems();
+    const bom = getBomData(state.countScope);
+    els.countSymbols.textContent = syms.length;
+    els.countCables.textContent = cabs.length;
+
+    let totalM = 0, hasUnscaled = false;
     cabs.forEach(c => {
-      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
+      const m = getCableMeters(c);
       if (m == null) hasUnscaled = true; else totalM += m;
-      if (!cableSums[c.type]) cableSums[c.type] = { count: 0, px: 0, m: 0, hasM: false };
-      cableSums[c.type].count += 1; cableSums[c.type].px += px; if (m != null) { cableSums[c.type].m += m; cableSums[c.type].hasM = true; }
     });
+
     if (!cabs.length) { els.totalMetersNet.textContent = '0,0 m'; els.totalMetersRes.textContent = '0,0 m'; }
     else if (hasUnscaled && totalM === 0) { els.totalMetersNet.textContent = '–'; els.totalMetersRes.textContent = '–'; }
     else { els.totalMetersNet.textContent = `${totalM.toFixed(1)} m${hasUnscaled ? '*' : ''}`; els.totalMetersRes.textContent = `${(totalM * state.reserveFactor).toFixed(1)} m`; }
+
     const ppm = state.scales[state.currentPage];
     els.scaleStatus.textContent = ppm ? `Maßstab S.${state.currentPage}: ${ppm.toFixed(1)} px/m` : 'Maßstab: nicht kalibriert';
 
-    const symCounts = {}; syms.forEach(s => { symCounts[s.type] = (symCounts[s.type] || 0) + 1; });
-    const symEntries = Object.entries(symCounts).sort((a, b) => b[1] - a[1]);
-    els.bomSymbols.innerHTML = symEntries.length ? symEntries.map(([type, cnt]) => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${getSymbolDef(type).name}</span><span class="font-mono text-sky-300">${cnt}x</span></div>`).join('') : '<div class="text-slate-500">Keine Symbole</div>';
-    const cabEntries = Object.entries(cableSums);
-    els.bomCables.innerHTML = cabEntries.length ? cabEntries.map(([type, info]) => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${type} (${info.count})</span><span class="font-mono text-emerald-300">${info.hasM ? `${info.m.toFixed(1)} m (${(info.m * state.reserveFactor).toFixed(1)} m)` : `${Math.round(info.px)} px`}</span></div>`).join('') : '<div class="text-slate-500">Keine Trassen</div>';
+    const p = bom.phases;
+    els.phaseSummary.innerHTML = ['L1', 'L2', 'L3', '3P', '–'].map(k =>
+      `<div class="bg-slate-800/80 border border-slate-700/70 rounded px-1.5 py-1 text-center"><div class="text-[9px] text-slate-400">${k === '–' ? 'Ohne' : k}</div><div class="text-slate-100 font-semibold">${p[k] || 0}</div></div>`
+    ).join('');
+
+    els.bomSymbols.innerHTML = bom.symbols.length
+      ? bom.symbols.map(s => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${s.name}</span><span class="font-mono text-sky-300">${s.count}x</span></div>`).join('')
+      : '<div class="text-slate-500">Keine Symbole</div>';
+
+    els.bomCables.innerHTML = bom.cables.length
+      ? bom.cables.map(c => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${c.type} (${c.count})</span><span class="font-mono text-emerald-300">${c.hasM ? `${c.m.toFixed(1)} m (${(c.m * state.reserveFactor).toFixed(1)} m)` : `${Math.round(c.px)} px`}</span></div>`).join('')
+      : '<div class="text-slate-500">Keine Trassen</div>';
   }
 
   function renderInspector() {
-    if (!state.selectedId) { els.selectionBadge.textContent = 'Keine Auswahl'; els.inspectorBody.innerHTML = '<div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>'; return; }
+    if (!state.selectedId) {
+      els.selectionBadge.textContent = 'Keine Auswahl';
+      els.inspectorBody.innerHTML = '<div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>';
+      return;
+    }
     if (state.selectedKind === 'symbol') {
       const sym = state.symbols.find(s => s.id === state.selectedId); if (!sym) return;
-      const def = getSymbolDef(sym.type); els.selectionBadge.textContent = def.code;
-      els.inspectorBody.innerHTML = `<div class="font-semibold text-white">${def.name}</div><label class="block text-slate-400">Beschriftung<input id="inspLabel" type="text" value="${sym.label || ''}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /></label><div class="flex gap-1.5"><button id="rotLeftBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↺ -45°</button><button id="rotRightBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↻ +45°</button><button id="delSelBtn" class="px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Löschen</button></div>`;
+      const def = getSymbolDef(sym.type);
+      const locked = isLayerLocked(getSymbolLayer(sym));
+      els.selectionBadge.textContent = `${def.code}${locked ? ' · 🔒' : ''}`;
+      els.inspectorBody.innerHTML = `
+        <div class="font-semibold text-white">${def.name}</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="text-slate-400">Beschriftung<input id="inspLabel" type="text" value="${sym.label || ''}" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /></label>
+          <label class="text-slate-400">Raum<input id="inspRoom" list="roomSuggestions" type="text" value="${sym.room || ''}" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /></label>
+          <label class="text-slate-400">Stromkreis<input id="inspCircuit" type="text" value="${sym.circuit || ''}" placeholder="F12" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" /></label>
+          <label class="text-slate-400">Phase
+            <select id="inspPhase" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono">
+              ${['–', 'L1', 'L2', 'L3', '3P'].map(p => `<option value="${p}" ${(sym.phase || def.phase) === p ? 'selected' : ''}>${p}</option>`).join('')}
+            </select>
+          </label>
+          <label class="text-slate-400">Sicherung<input id="inspBreaker" type="text" value="${sym.breaker ?? def.breaker ?? ''}" placeholder="B16" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" /></label>
+          <label class="text-slate-400">Höhe (m)<input id="inspHeight" type="number" step="0.05" value="${sym.heightM ?? ''}" placeholder="1.10" class="mt-0.5 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" /></label>
+        </div>
+        <div class="flex gap-1.5 pt-0.5">
+          <button id="rotLeftBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↺ -45°</button>
+          <button id="rotRightBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↻ +45°</button>
+          <button id="delSelBtn" class="px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Löschen</button>
+        </div>`;
       document.getElementById('inspLabel').addEventListener('input', e => { sym.label = e.target.value; markDirty(); renderOverlay(); });
-      document.getElementById('rotLeftBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot - 45) % 360; renderOverlay(); });
-      document.getElementById('rotRightBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot + 45) % 360; renderOverlay(); });
+      document.getElementById('inspRoom').addEventListener('input', e => { sym.room = e.target.value.trim(); markDirty(); renderRoomFilter(); renderStatsAndBom(); });
+      document.getElementById('inspCircuit').addEventListener('input', e => { sym.circuit = e.target.value.trim(); markDirty(); renderOverlay(); });
+      document.getElementById('inspPhase').addEventListener('change', e => { pushUndo(); sym.phase = e.target.value; renderStatsAndBom(); });
+      document.getElementById('inspBreaker').addEventListener('input', e => { sym.breaker = e.target.value.trim(); markDirty(); });
+      document.getElementById('inspHeight').addEventListener('input', e => { sym.heightM = e.target.value === '' ? null : Number(e.target.value); markDirty(); });
+      document.getElementById('rotLeftBtn').addEventListener('click', () => { if (locked) return showToast('Layer gesperrt'); pushUndo(); sym.rot = (sym.rot - 45) % 360; renderOverlay(); });
+      document.getElementById('rotRightBtn').addEventListener('click', () => { if (locked) return showToast('Layer gesperrt'); pushUndo(); sym.rot = (sym.rot + 45) % 360; renderOverlay(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
     } else if (state.selectedKind === 'cable') {
       const c = state.cables.find(x => x.id === state.selectedId); if (!c) return;
-      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page); els.selectionBadge.textContent = m != null ? `${m.toFixed(1)} m` : `${Math.round(px)} px`;
-      els.inspectorBody.innerHTML = `<div class="font-semibold text-white">Trasse (${c.points.length} Punkte)</div><select id="inspCableType" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">${Object.keys(CABLE_STYLES).map(k => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${k}</option>`).join('')}</select><input id="inspCableLabel" type="text" value="${c.label || ''}" placeholder="Bezeichnung" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /><div class="text-slate-300 font-mono">Netto: ${m != null ? m.toFixed(2) + ' m' : 'Maßstab fehlt'} · Reserve: ${m != null ? (m * state.reserveFactor).toFixed(2) + ' m' : '–'}</div><button id="delSelBtn" class="w-full py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Trasse löschen</button>`;
-      document.getElementById('inspCableType').addEventListener('change', e => { pushUndo(); c.type = e.target.value; renderAll(); });
+      const locked = isLayerLocked(getCableLayer(c));
+      const m = getCableMeters(c);
+      const px = polylinePxLength(c.points);
+      els.selectionBadge.textContent = m != null ? `${m.toFixed(1)} m` : `${Math.round(px)} px`;
+      els.inspectorBody.innerHTML = `
+        <div class="font-semibold text-white">Trasse (${c.points.length} Punkte)${locked ? ' · 🔒' : ''}</div>
+        <select id="inspCableType" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">${Object.keys(CABLE_STYLES).map(k => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input id="inspCableLabel" type="text" value="${c.label || ''}" placeholder="Bezeichnung" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          <input id="inspCableRoom" list="roomSuggestions" type="text" value="${c.room || ''}" placeholder="Raum" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
+          <input id="inspCableCircuit" type="text" value="${c.circuit || ''}" placeholder="Kreis (F12)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" />
+          <input id="inspCableVert" type="number" step="0.1" min="0" value="${c.verticalM ?? 0}" placeholder="Vertikal m" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" title="Vertikaler Zuschlag (Steigleitung) in Metern" />
+        </div>
+        <div class="text-slate-300 font-mono">Netto: ${m != null ? m.toFixed(2) + ' m' : 'Maßstab fehlt'} · Reserve: ${m != null ? (m * state.reserveFactor).toFixed(2) + ' m' : '–'}</div>
+        <button id="delSelBtn" class="w-full py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Trasse löschen</button>`;
+      document.getElementById('inspCableType').addEventListener('change', e => { if (locked) return showToast('Layer gesperrt'); pushUndo(); c.type = e.target.value; c.layer = CABLE_STYLES[c.type]?.layer || 'trassen_strom'; renderAll(); });
       document.getElementById('inspCableLabel').addEventListener('input', e => { c.label = e.target.value; markDirty(); renderOverlay(); renderStatsAndBom(); });
+      document.getElementById('inspCableRoom').addEventListener('input', e => { c.room = e.target.value.trim(); markDirty(); renderRoomFilter(); renderStatsAndBom(); });
+      document.getElementById('inspCableCircuit').addEventListener('input', e => { c.circuit = e.target.value.trim(); markDirty(); renderOverlay(); });
+      document.getElementById('inspCableVert').addEventListener('input', e => { c.verticalM = Math.max(0, Number(e.target.value) || 0); markDirty(); renderOverlay(); renderStatsAndBom(); renderInspector(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
     }
   }
 
   function deleteSelection() {
-    if (!state.selectedId) return; pushUndo();
-    if (state.selectedKind === 'symbol') state.symbols = state.symbols.filter(s => s.id !== state.selectedId);
-    if (state.selectedKind === 'cable') state.cables = state.cables.filter(c => c.id !== state.selectedId);
+    if (!state.selectedId) return;
+    if (state.selectedKind === 'symbol') {
+      const sym = state.symbols.find(s => s.id === state.selectedId);
+      if (sym && isLayerLocked(getSymbolLayer(sym))) return showToast('Layer gesperrt');
+      pushUndo(); state.symbols = state.symbols.filter(s => s.id !== state.selectedId);
+    } else if (state.selectedKind === 'cable') {
+      const c = state.cables.find(x => x.id === state.selectedId);
+      if (c && isLayerLocked(getCableLayer(c))) return showToast('Layer gesperrt');
+      pushUndo(); state.cables = state.cables.filter(x => x.id !== state.selectedId);
+    }
     state.selectedId = null; state.selectedKind = null; renderAll();
   }
 
   function commitDraftCable() {
     if (!state.draftCable || state.draftCable.points.length < 2) { state.draftCable = null; return; }
+    const cType = document.getElementById('newCableType').value;
+    const layerId = CABLE_STYLES[cType]?.layer || 'trassen_strom';
+    if (isLayerLocked(layerId)) return showToast('Trassen-Layer ist gesperrt');
     pushUndo();
-    const newCable = { id: uid(), page: state.currentPage, type: document.getElementById('newCableType').value, label: document.getElementById('newCableLabel').value.trim(), points: state.draftCable.points };
-    state.cables.push(newCable); state.selectedKind = 'cable'; state.selectedId = newCable.id; state.draftCable = null; els.finishCableBtn.classList.add('hidden'); renderAll();
+    const newCable = {
+      id: uid(), page: state.currentPage, type: cType, layer: layerId,
+      label: document.getElementById('newCableLabel').value.trim(),
+      room: document.getElementById('defaultRoomInput').value.trim(),
+      circuit: document.getElementById('defaultCircuitInput').value.trim(),
+      verticalM: 0,
+      points: state.draftCable.points,
+    };
+    state.cables.push(newCable); state.selectedKind = 'cable'; state.selectedId = newCable.id;
+    state.draftCable = null; els.finishCableBtn.classList.add('hidden'); renderAll();
   }
 
-  function renderAll() { renderSymbolLibrary(); renderOverlay(); renderStatsAndBom(); renderInspector(); }
+  function renderAll() { renderSymbolLibrary(); renderLayerManager(); renderRoomFilter(); renderOverlay(); renderStatsAndBom(); renderInspector(); }
 
   els.overlaySvg.addEventListener('pointerdown', e => {
     const pt = clientToPlan(e.clientX, e.clientY);
     if (state.tool === 'pan') { state.panDrag = { startX: e.clientX, startY: e.clientY, scrollLeft: els.viewport.scrollLeft, scrollTop: els.viewport.scrollTop }; els.viewport.classList.add('panning-active'); return; }
     if (state.tool === 'calibrate') { state.draftCal = { start: pt, current: pt }; renderOverlay(); return; }
-    if (state.tool === 'place') { pushUndo(); const def = getSymbolDef(state.selectedSymbolType); const sym = { id: uid(), page: state.currentPage, type: def.id, x: Math.round(pt.x), y: Math.round(pt.y), rot: 0, label: def.code, note: '' }; state.symbols.push(sym); state.selectedKind = 'symbol'; state.selectedId = sym.id; renderAll(); return; }
+    if (state.tool === 'place') {
+      const def = getSymbolDef(state.selectedSymbolType);
+      const layerId = CAT_TO_LAYER[def.cat] || 'steckdosen';
+      if (isLayerLocked(layerId)) return showToast('Layer ist gesperrt');
+      pushUndo();
+      const roomVal = document.getElementById('defaultRoomInput').value.trim();
+      const circVal = document.getElementById('defaultCircuitInput').value.trim();
+      const phaseVal = document.getElementById('defaultPhaseSelect').value;
+      const brkVal = document.getElementById('defaultBreakerInput').value.trim();
+      const sym = {
+        id: uid(), page: state.currentPage, type: def.id, layer: layerId,
+        x: Math.round(pt.x), y: Math.round(pt.y), rot: 0, label: def.code,
+        room: roomVal, circuit: circVal,
+        phase: phaseVal !== '–' ? phaseVal : def.phase,
+        breaker: brkVal || def.breaker,
+        heightM: null, note: '',
+      };
+      state.symbols.push(sym); state.selectedKind = 'symbol'; state.selectedId = sym.id; renderAll(); return;
+    }
     if (state.tool === 'cable') {
       if (e.button === 2) { commitDraftCable(); return; }
       if (!state.draftCable) { state.draftCable = { points: [{ x: Math.round(pt.x), y: Math.round(pt.y) }], hoverPt: pt, dragStart: pt }; els.finishCableBtn.classList.remove('hidden'); }
@@ -794,11 +1068,28 @@
       renderOverlay(); return;
     }
     const vertexIdx = e.target.dataset?.cableVertex;
-    if (vertexIdx !== undefined && state.selectedKind === 'cable') { const c = state.cables.find(x => x.id === state.selectedId); if (c) { pushUndo(); state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) }; return; } }
+    if (vertexIdx !== undefined && state.selectedKind === 'cable') {
+      const c = state.cables.find(x => x.id === state.selectedId);
+      if (c && !isLayerLocked(getCableLayer(c))) { pushUndo(); state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) }; return; }
+    }
     const symEl = e.target.closest('[data-symbol-id]');
-    if (symEl) { const sym = state.symbols.find(s => s.id === symEl.dataset.symbolId); if (sym) { pushUndo(); state.selectedKind = 'symbol'; state.selectedId = sym.id; state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y }; renderAll(); return; } }
+    if (symEl) {
+      const sym = state.symbols.find(s => s.id === symEl.dataset.symbolId);
+      if (sym) {
+        state.selectedKind = 'symbol'; state.selectedId = sym.id;
+        if (!isLayerLocked(getSymbolLayer(sym))) { pushUndo(); state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y }; }
+        renderAll(); return;
+      }
+    }
     const cabEl = e.target.closest('[data-cable-id]');
-    if (cabEl) { const c = state.cables.find(x => x.id === cabEl.dataset.cableId); if (c) { pushUndo(); state.selectedKind = 'cable'; state.selectedId = c.id; state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) }; renderAll(); return; } }
+    if (cabEl) {
+      const c = state.cables.find(x => x.id === cabEl.dataset.cableId);
+      if (c) {
+        state.selectedKind = 'cable'; state.selectedId = c.id;
+        if (!isLayerLocked(getCableLayer(c))) { pushUndo(); state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) }; }
+        renderAll(); return;
+      }
+    }
     state.selectedId = null; state.selectedKind = null; renderAll();
   });
 
@@ -840,6 +1131,9 @@
   els.finishCableBtn.addEventListener('click', commitDraftCable);
   els.undoBtn.addEventListener('click', undo); els.redoBtn.addEventListener('click', redo);
   els.symbolSearch.addEventListener('input', renderSymbolLibrary);
+  els.roomFilterSelect.addEventListener('change', e => { state.roomFilter = e.target.value; renderStatsAndBom(); });
+  els.layersAllOnBtn = document.getElementById('layersAllOnBtn').addEventListener('click', () => { Object.values(state.layers).forEach(l => l.visible = true); saveDraft(); renderAll(); });
+  els.layersUnlockAllBtn = document.getElementById('layersUnlockAllBtn').addEventListener('click', () => { Object.values(state.layers).forEach(l => l.locked = false); saveDraft(); renderOverlay(); renderLayerManager(); });
   els.symbolScaleRange.addEventListener('input', e => applySymbolScale(Number(e.target.value) / 100));
   els.pdfOpacityRange.addEventListener('input', e => applyPdfOpacity(Number(e.target.value) / 100));
   els.orthoToggleBtn.addEventListener('click', () => { state.orthoSnap = !state.orthoSnap; els.orthoToggleBtn.textContent = `90° Ortho: ${state.orthoSnap ? 'AN' : 'AUS'}`; });
@@ -853,7 +1147,7 @@
 
   function downloadFile(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 
-  document.getElementById('exportJsonBtn').addEventListener('click', () => { downloadFile('elektroplan.json', new Blob([JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity }, null, 2)], { type: 'application/json' })); state.dirty = false; });
+  document.getElementById('exportJsonBtn').addEventListener('click', () => { downloadFile('elektroplan.json', new Blob([JSON.stringify({ scales: state.scales, layers: state.layers, symbols: state.symbols, cables: state.cables, symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity }, null, 2)], { type: 'application/json' })); state.dirty = false; });
   document.getElementById('copyBomMdBtn').addEventListener('click', async () => { const md = buildBomMarkdown(state.countScope); try { await navigator.clipboard.writeText(md); showToast('Stückliste (Markdown) kopiert'); } catch (_) { downloadFile('elektroplan-stueckliste.md', new Blob([md], { type: 'text/markdown;charset=utf-8' })); showToast('Markdown heruntergeladen'); } });
   document.getElementById('exportBomMdBtn').addEventListener('click', () => downloadFile(`elektroplan-s${state.currentPage}-stueckliste.md`, new Blob([buildBomMarkdown(state.countScope)], { type: 'text/markdown;charset=utf-8' })));
   document.getElementById('exportBomJsonBtn').addEventListener('click', () => downloadFile(`elektroplan-s${state.currentPage}-bom.json`, new Blob([JSON.stringify(getBomData(state.countScope), null, 2)], { type: 'application/json' })));
@@ -861,16 +1155,22 @@
   document.getElementById('jsonInput').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return; pushUndo();
     const data = JSON.parse(await f.text());
-    state.symbols = data.symbols || []; state.cables = data.cables || []; state.scales = data.scales || {};
+    applySnapshot(data);
     if (typeof data.symbolScale === 'number') applySymbolScale(data.symbolScale);
     if (typeof data.pdfOpacity === 'number') applyPdfOpacity(data.pdfOpacity);
-    state.dirty = false; saveDraft(); renderAll();
+    state.dirty = false; saveDraft();
   });
 
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
-    const rows = ['Typ;Kategorie;Seite;Bezeichnung;Laenge_m_netto;Laenge_m_mit_Reserve'];
-    state.symbols.forEach(s => { const def = getSymbolDef(s.type); rows.push(`Symbol;${def.cat};${s.page};${s.label || def.name};;`); });
-    state.cables.forEach(c => { const m = pxToMeters(polylinePxLength(c.points), c.page); rows.push(`Trasse;${c.type};${c.page};${c.label || c.type};${m != null ? m.toFixed(2) : ''};${m != null ? (m * state.reserveFactor).toFixed(2) : ''}`); });
+    const rows = ['Typ;Kategorie;Seite;Raum;Kreis;Phase;Sicherung;Bezeichnung;Vertikal_m;Laenge_m_netto;Laenge_m_mit_Reserve'];
+    state.symbols.forEach(s => {
+      const def = getSymbolDef(s.type);
+      rows.push(`Symbol;${def.cat};${s.page};${s.room || ''};${s.circuit || ''};${s.phase || def.phase};${s.breaker || def.breaker};${s.label || def.name};${s.heightM ?? ''};;`);
+    });
+    state.cables.forEach(c => {
+      const m = getCableMeters(c);
+      rows.push(`Trasse;${c.type};${c.page};${c.room || ''};${c.circuit || ''};;;${c.label || c.type};${Number(c.verticalM) || 0};${m != null ? m.toFixed(2) : ''};${m != null ? (m * state.reserveFactor).toFixed(2) : ''}`);
+    });
     downloadFile('elektroplan-stueckliste.csv', new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   });
 
@@ -912,7 +1212,7 @@
 
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14.5); pdf.setTextColor(15, 23, 42); pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y); y += 15;
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(71, 85, 105);
-    const metaLines = pdf.splitTextToSize(`Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`, contentW);
+    const metaLines = pdf.splitTextToSize(`Umfang: ${scopeText}  |  Phasen: L1=${bom.phases.L1} L2=${bom.phases.L2} L3=${bom.phases.L3} 3P=${bom.phases['3P']}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%`, contentW);
     pdf.text(metaLines, margin, y); y += metaLines.length * 12 + 12;
 
     drawSectionTitle('1. Symbole / Schalter / Geräte');
@@ -924,7 +1224,7 @@
     drawTable([{ label: 'Leitungstyp', x: margin, w: 196, align: 'left' }, { label: 'Anzahl', x: margin + 200, w: 56, align: 'right' }, { label: 'Netto', x: margin + 266, w: 116, align: 'right' }, { label: `Mit +${reservePct}%`, x: margin + 394, w: contentW - 394, align: 'right' }], cabRows, cabRows.length ? ['Gesamt Trassen', `${cabCountSum}x`, cabHasM ? `${cabNetSum.toFixed(2)} m` : '–', cabHasM ? `${cabResSum.toFixed(2)} m` : '–'] : null);
 
     drawSectionTitle('3. Einzelne Trassen / Kreise');
-    drawTable([{ label: 'S.', x: margin, w: 28, align: 'left' }, { label: 'Typ', x: margin + 32, w: 110, align: 'left' }, { label: 'Bezeichnung / Kreis', x: margin + 146, w: 179, align: 'left' }, { label: 'Netto', x: margin + 331, w: 92, align: 'right' }, { label: 'Reserve', x: margin + 429, w: contentW - 429, align: 'right' }], bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res]));
+    drawTable([{ label: 'S.', x: margin, w: 24, align: 'left' }, { label: 'Raum', x: margin + 28, w: 88, align: 'left' }, { label: 'Kreis', x: margin + 120, w: 52, align: 'left' }, { label: 'Typ', x: margin + 176, w: 104, align: 'left' }, { label: 'Vert.', x: margin + 284, w: 46, align: 'right' }, { label: 'Netto', x: margin + 334, w: 80, align: 'right' }, { label: 'Reserve', x: margin + 418, w: contentW - 418, align: 'right' }], bom.cableDetails.map(d => [d.page, d.room, d.circuit, d.type, `${d.verticalM.toFixed(1)}m`, d.net, d.res]));
     drawFooter();
   }
 
@@ -936,7 +1236,7 @@
   });
 
   window.addEventListener('beforeunload', e => { saveDraft(); if (state.dirty || state.symbols.length || state.cables.length || Object.keys(state.scales).length) { e.preventDefault(); e.returnValue = ''; } });
-  document.getElementById('restoreDraftBtn').addEventListener('click', () => { try { const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (!raw) return; const d = JSON.parse(raw); state.symbols = d.symbols || []; state.cables = d.cables || []; state.scales = d.scales || {}; if (typeof d.symbolScale === 'number') applySymbolScale(d.symbolScale); if (typeof d.reserveFactor === 'number') { state.reserveFactor = d.reserveFactor; els.reserveSelect.value = String(d.reserveFactor); } if (typeof d.pdfOpacity === 'number') applyPdfOpacity(d.pdfOpacity); state.dirty = true; els.draftBanner.classList.add('hidden'); renderAll(); } catch (_) {} });
+  document.getElementById('restoreDraftBtn').addEventListener('click', () => { try { const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (!raw) return; const d = JSON.parse(raw); applySnapshot(d); if (typeof d.symbolScale === 'number') applySymbolScale(d.symbolScale); if (typeof d.reserveFactor === 'number') { state.reserveFactor = d.reserveFactor; els.reserveSelect.value = String(d.reserveFactor); } if (typeof d.pdfOpacity === 'number') applyPdfOpacity(d.pdfOpacity); state.dirty = true; els.draftBanner.classList.add('hidden'); } catch (_) {} });
   document.getElementById('discardDraftBtn').addEventListener('click', () => { try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {} els.draftBanner.classList.add('hidden'); });
 
   window.addEventListener('keydown', e => {
