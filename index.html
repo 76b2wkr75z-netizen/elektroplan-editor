@@ -564,7 +564,10 @@
   async function renderPdfPage(pageNum) {
     if (!state.pdfDoc) return;
     const page = await state.pdfDoc.getPage(pageNum);
-    const vp = page.getViewport({ scale: 1.5 });
+    const baseVp = page.getViewport({ scale: 1 });
+    const maxImportDim = 3200;
+    const scale = Math.min(1.5, maxImportDim / Math.max(baseVp.width, baseVp.height));
+    const vp = page.getViewport({ scale });
     state.pageWidth = Math.round(vp.width);
     state.pageHeight = Math.round(vp.height);
     els.pdfCanvas.width = state.pageWidth;
@@ -1192,39 +1195,56 @@
     downloadFile('elektroplan-stueckliste.csv', new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   });
 
-  function buildCompositeCanvas() {
+  async function buildCompositeCanvas(maxDim = 3000) {
+    const scale = Math.min(1, maxDim / Math.max(state.pageWidth, state.pageHeight));
+    const outW = Math.max(1, Math.round(state.pageWidth * scale));
+    const outH = Math.max(1, Math.round(state.pageHeight * scale));
+
     const out = document.createElement('canvas');
-    out.width = state.pageWidth; out.height = state.pageHeight;
+    out.width = outW;
+    out.height = outH;
     const ctx = out.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+
     ctx.save();
     ctx.globalAlpha = state.pdfOpacity;
-    ctx.drawImage(els.pdfCanvas, 0, 0);
+    ctx.drawImage(els.pdfCanvas, 0, 0, outW, outH);
     ctx.restore();
+
     const svgData = new XMLSerializer().serializeToString(els.overlaySvg);
     const img = new Image();
     const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
+
     return new Promise(resolve => {
-      img.onload = () => { ctx.drawImage(img, 0, 0); URL.revokeObjectURL(url); resolve(out); };
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, outW, outH);
+        URL.revokeObjectURL(url);
+        resolve(out);
+      };
       img.src = url;
     });
   }
 
   document.getElementById('exportPngBtn').addEventListener('click', async () => {
-    const c = await buildCompositeCanvas();
+    const c = await buildCompositeCanvas(4000);
     c.toBlob(b => b && downloadFile(`elektroplan-s${state.currentPage}.png`, b));
   });
 
   document.getElementById('exportPdfBtn').addEventListener('click', async () => {
-    const c = await buildCompositeCanvas();
+    const c = await buildCompositeCanvas(3000);
     const { jsPDF } = window.jspdf;
 
     const pdf = new jsPDF({
       orientation: c.width >= c.height ? 'l' : 'p',
       unit: 'px',
       format: [c.width, c.height],
+      compress: true,
     });
-    pdf.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, c.width, c.height);
+    const imgData = c.toDataURL('image/jpeg', 0.82);
+    pdf.addImage(imgData, 'JPEG', 0, 0, c.width, c.height, undefined, 'FAST');
 
     const bom = getBomData(state.countScope);
     const reservePct = Math.round((state.reserveFactor - 1) * 100);
