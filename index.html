@@ -47,13 +47,8 @@
       touch-action: pan-x pan-y;
       -webkit-overflow-scrolling: touch;
     }
-    .viewport-scroll.panning-active {
-      cursor: grabbing !important;
-    }
-    .symbol-item.selected-symbol {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
-    }
+    .viewport-scroll.panning-active { cursor: grabbing !important; }
+    .symbol-item.selected-symbol { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
     .plan-symbol-group { cursor: grab; }
     .plan-symbol-group:active { cursor: grabbing; }
     .plan-symbol-group.is-selected .selection-ring { opacity: 1; }
@@ -170,7 +165,7 @@
     <!-- LEFT: SYMBOL LIBRARY -->
     <aside class="w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 min-h-0">
       <div class="p-2.5 border-b border-slate-800 space-y-2">
-        <input id="symbolSearch" type="text" placeholder="Symbol suchen (z.B. 4-fach, KWL, WP, WM)..." class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+        <input id="symbolSearch" type="text" placeholder="Symbol suchen (TV, UV, PV, M40, LWL, RAF)..." class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
         <div id="categoryTabs" class="flex flex-wrap gap-1"></div>
       </div>
       <div id="symbolList" class="flex-1 overflow-y-auto custom-scroll p-2 grid grid-cols-2 gap-1.5 content-start"></div>
@@ -211,7 +206,12 @@
             <option value="NYM-J 5x10">NYM-J 5x10 (Wallbox)</option>
             <option value="Loxone Tree">Loxone Tree / 24V</option>
             <option value="Cat.7 Duplex">Cat.7 LAN</option>
-            <option value="Leerrohr M32/M40">Leerrohr M32/M40</option>
+            <option value="Leerrohr M32">Leerrohr M32</option>
+            <option value="Leerrohr M40">Leerrohr M40</option>
+            <option value="Leerrohr M50">Leerrohr M50</option>
+            <option value="LWL / Glasfaser">LWL / Glasfaser</option>
+            <option value="Reserve UG-OG">Reserve UG→OG (M40/M50)</option>
+            <option value="PV-DC String">PV-DC String</option>
             <option value="KWL/Klima">KWL / Kühlleitung</option>
           </select>
           <input id="newCableLabel" type="text" placeholder="Kreis / Notiz..." class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
@@ -254,33 +254,46 @@
   const DRAFT_STORAGE_KEY = 'elektroplan_editor_draft_v1';
 
   const CABLE_STYLES = {
-    'NYM-J 3x2,5':     { color: '#38bdf8', dash: '' },
-    'NYM-J 5x2,5':     { color: '#f97316', dash: '' },
-    'NYM-J 5x10':      { color: '#ef4444', dash: '' },
-    'Loxone Tree':     { color: '#22c55e', dash: '8 4' },
-    'Cat.7 Duplex':    { color: '#a855f7', dash: '4 4' },
-    'Leerrohr M32/M40':{ color: '#eab308', dash: '12 5' },
-    'KWL/Klima':       { color: '#06b6d4', dash: '6 3 2 3' },
+    'NYM-J 3x2,5':      { color: '#38bdf8', dash: '' },
+    'NYM-J 5x2,5':      { color: '#f97316', dash: '' },
+    'NYM-J 5x10':       { color: '#ef4444', dash: '' },
+    'Loxone Tree':      { color: '#22c55e', dash: '8 4' },
+    'Cat.7 Duplex':     { color: '#a855f7', dash: '4 4' },
+    'Leerrohr M32':     { color: '#eab308', dash: '10 4' },
+    'Leerrohr M40':     { color: '#f59e0b', dash: '12 4' },
+    'Leerrohr M50':     { color: '#d97706', dash: '14 4' },
+    'LWL / Glasfaser':  { color: '#ec4899', dash: '6 3' },
+    'Reserve UG-OG':    { color: '#94a3b8', dash: '10 5 2 5' },
+    'PV-DC String':     { color: '#facc15', dash: '8 3' },
+    'KWL/Klima':        { color: '#06b6d4', dash: '6 3 2 3' },
   };
 
   const SYMBOLS = [
+    // Steckdosen & Medien
     { id: 'sd-1', cat: 'Steckdosen', name: 'Steckdose 1-fach', code: 'SD1', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16" y1="15" x2="16" y2="25" stroke="currentColor" stroke-width="2"/><line x1="24" y1="15" x2="24" y2="25" stroke="currentColor" stroke-width="2"/>' },
     { id: 'sd-2', cat: 'Steckdosen', name: 'Doppelsteckdose', code: 'SD2', svg: '<circle cx="14" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="26" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' },
     { id: 'sd-3', cat: 'Steckdosen', name: '3-fach Steckdose', code: 'SD3', svg: '<rect x="5" y="12" width="30" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">3x</text>' },
     { id: 'sd-4', cat: 'Steckdosen', name: '4-fach Steckdose', code: 'SD4', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">4x</text>' },
     { id: 'sd-5', cat: 'Steckdosen', name: '5-fach TV/Büro', code: 'SD5', svg: '<rect x="4" y="11" width="32" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="24" text-anchor="middle" font-size="11" fill="currentColor" font-family="monospace">5x</text>' },
+    { id: 'tv-ans', cat: 'Steckdosen', name: 'Fernseher / TV-Anschluss', code: 'TV', svg: '<rect x="5" y="9" width="30" height="19" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="15" y1="32" x2="25" y2="32" stroke="#38bdf8" stroke-width="2"/><line x1="20" y1="28" x2="20" y2="32" stroke="#38bdf8" stroke-width="2"/>' },
+    { id: 'sat-ans', cat: 'Steckdosen', name: 'SAT / Koax-Dose', code: 'SAT', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">SAT</text>' },
     { id: 'sd-sw', cat: 'Steckdosen', name: 'SD schaltbar (Loxone)', code: 'SD-S', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="3" fill="#38bdf8"/>' },
     { id: 'sd-usb', cat: 'Steckdosen', name: 'SD + USB-C', code: 'USB-C', svg: '<rect x="6" y="11" width="28" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">USB</text>' },
     { id: 'sd-ip44', cat: 'Steckdosen', name: 'SD IP44/Außen', code: 'IP44', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#06b6d4" stroke-width="2"/><rect x="13" y="13" width="14" height="14" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
 
-    { id: 'spot-24', cat: 'Licht & Loxone', name: 'Einbauspot 24V (DEEP)', code: 'SP24', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
-    { id: 'spot-ip44', cat: 'Licht & Loxone', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
-    { id: 'pendel', cat: 'Licht & Loxone', name: 'Pendelauslass', code: 'PEN', svg: '<circle cx="20" cy="20" r="7" fill="none" stroke="#facc15" stroke-width="2"/><path d="M13 20 L27 20 M20 13 L20 27" stroke="#facc15" stroke-width="1.5"/>' },
-    { id: 'wand-ud', cat: 'Licht & Loxone', name: 'Wandleuchte Up/Down', code: 'WUD', svg: '<rect x="14" y="13" width="12" height="14" fill="none" stroke="#facc15" stroke-width="2"/><path d="M20 13 L20 5 M20 27 L20 35" stroke="#facc15" stroke-width="2"/>' },
-    { id: 'led-strip', cat: 'Licht & Loxone', name: 'LED-Streifen 24V', code: 'LED', svg: '<line x1="5" y1="20" x2="35" y2="20" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>' },
-    { id: 'lox-btn', cat: 'Licht & Loxone', name: 'Loxone Taster', code: 'LOX', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
-    { id: 'prs-lox', cat: 'Licht & Loxone', name: 'Präsenzmelder Tree', code: 'PM', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
+    // Licht & Beschattung
+    { id: 'spot-24', cat: 'Licht & Beschattung', name: 'Einbauspot 24V (DEEP)', code: 'SP24', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#facc15" stroke-width="2"/><line x1="13" y1="13" x2="27" y2="27" stroke="#facc15" stroke-width="1.8"/><line x1="27" y1="13" x2="13" y2="27" stroke="#facc15" stroke-width="1.8"/>' },
+    { id: 'spot-ip44', cat: 'Licht & Beschattung', name: 'Spot IP44 (Bad/Außen)', code: 'SP44', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'pendel', cat: 'Licht & Beschattung', name: 'Pendelauslass', code: 'PEN', svg: '<circle cx="20" cy="20" r="7" fill="none" stroke="#facc15" stroke-width="2"/><path d="M13 20 L27 20 M20 13 L20 27" stroke="#facc15" stroke-width="1.5"/>' },
+    { id: 'wand-ud', cat: 'Licht & Beschattung', name: 'Wandleuchte Up/Down', code: 'WUD', svg: '<rect x="14" y="13" width="12" height="14" fill="none" stroke="#facc15" stroke-width="2"/><path d="M20 13 L20 5 M20 27 L20 35" stroke="#facc15" stroke-width="2"/>' },
+    { id: 'led-strip', cat: 'Licht & Beschattung', name: 'LED-Streifen 24V', code: 'LED', svg: '<line x1="5" y1="20" x2="35" y2="20" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>' },
+    { id: 'raffstore', cat: 'Licht & Beschattung', name: 'Raffstore / Jalousie', code: 'RAF', svg: '<rect x="7" y="9" width="26" height="22" rx="2" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="9" y1="15" x2="31" y2="15" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="20" x2="31" y2="20" stroke="#38bdf8" stroke-width="1.5"/><line x1="9" y1="25" x2="31" y2="25" stroke="#38bdf8" stroke-width="1.5"/>' },
+    { id: 'rollladen', cat: 'Licht & Beschattung', name: 'Rollladen-Anschluss', code: 'ROL', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M12 16 H28 M12 21 H28 M20 24 V29" stroke="#22c55e" stroke-width="1.6"/>' },
+    { id: 'wetter', cat: 'Licht & Beschattung', name: 'Wetterstation (Dach)', code: 'WST', svg: '<circle cx="20" cy="17" r="7" fill="none" stroke="#eab308" stroke-width="2"/><path d="M20 24 V34 M14 31 H26" stroke="#eab308" stroke-width="2"/>' },
+    { id: 'lox-btn', cat: 'Licht & Beschattung', name: 'Loxone Taster', code: 'LOX', svg: '<rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#22c55e"/>' },
+    { id: 'prs-lox', cat: 'Licht & Beschattung', name: 'Präsenzmelder Tree', code: 'PM', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#22c55e" stroke-width="2"/><path d="M14 24 A8 8 0 0 1 26 24" fill="none" stroke="#22c55e" stroke-width="2"/>' },
 
+    // KWL & Klima
     { id: 'kwl-unit', cat: 'KWL & Klima', name: 'KWL Gerät (LG450)', code: 'KWL', svg: '<rect x="7" y="7" width="26" height="26" rx="2" fill="none" stroke="#06b6d4" stroke-width="2"/><line x1="7" y1="33" x2="33" y2="7" stroke="#06b6d4" stroke-width="2"/>' },
     { id: 'kwl-zu', cat: 'KWL & Klima', name: 'Zuluft innen', code: 'ZU', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M15 20 L25 20 M21 16 L25 20 L21 24" fill="none" stroke="#38bdf8" stroke-width="2"/>' },
     { id: 'kwl-ab', cat: 'KWL & Klima', name: 'Abluft innen', code: 'AB', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#f97316" stroke-width="2"/><line x1="14" y1="14" x2="26" y2="26" stroke="#f97316" stroke-width="2"/><line x1="26" y1="14" x2="14" y2="26" stroke="#f97316" stroke-width="2"/>' },
@@ -295,23 +308,34 @@
     { id: 'hygro', cat: 'KWL & Klima', name: 'Hygrostat / Feuchte', code: 'RH%', svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="#2dd4bf" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#2dd4bf" font-family="monospace">%</text>' },
     { id: 'cond-dn32', cat: 'KWL & Klima', name: 'Kondensat DN32', code: 'DN32', svg: '<circle cx="20" cy="20" r="9" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>' },
 
-    { id: 'wm', cat: 'Großgeräte', name: 'Waschmaschine', code: 'WM', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><circle cx="20" cy="22" r="7" fill="none" stroke="#f97316" stroke-width="2"/>' },
-    { id: 'tr', cat: 'Großgeräte', name: 'Wärmepumpentrockner', code: 'TR', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><circle cx="20" cy="22" r="6" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="4 2"/>' },
-    { id: 'freezer', cat: 'Großgeräte', name: 'Gefriertruhe (Notstrom)', code: 'TK', svg: '<rect x="6" y="11" width="28" height="18" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#60a5fa" font-family="monospace">TK</text>' },
-    { id: 'wp-400', cat: 'Großgeräte', name: 'Wärmepumpe 400V', code: 'WP', svg: '<rect x="7" y="7" width="26" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#ef4444" font-family="monospace">WP</text>' },
-    { id: 'wallbox', cat: 'Großgeräte', name: 'Wallbox 11kW', code: 'EV', svg: '<rect x="10" y="7" width="20" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">EV</text>' },
-    { id: 'pv-inv', cat: 'Großgeräte', name: 'PV / Wechselrichter', code: 'PV', svg: '<rect x="7" y="9" width="26" height="22" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#eab308" font-family="monospace">PV</text>' },
-    { id: 'jacuzzi', cat: 'Großgeräte', name: 'Jacuzzi 400V Vorsorge', code: 'SPA', svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="#06b6d4" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
-    { id: 'heater-ir', cat: 'Großgeräte', name: 'IR-Heizstrahler', code: 'IR', svg: '<rect x="7" y="14" width="26" height="12" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><path d="M12 30 Q16 27 20 30 T28 30" fill="none" stroke="#f97316" stroke-width="1.6"/>' },
+    // Großgeräte & PV/Speicher
+    { id: 'wm', cat: 'Großgeräte & PV', name: 'Waschmaschine', code: 'WM', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><circle cx="20" cy="22" r="7" fill="none" stroke="#f97316" stroke-width="2"/>' },
+    { id: 'tr', cat: 'Großgeräte & PV', name: 'Wärmepumpentrockner', code: 'TR', svg: '<rect x="8" y="7" width="24" height="26" rx="2" fill="none" stroke="#fb923c" stroke-width="2"/><circle cx="20" cy="22" r="6" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="4 2"/>' },
+    { id: 'freezer', cat: 'Großgeräte & PV', name: 'Gefriertruhe (Notstrom)', code: 'TK', svg: '<rect x="6" y="11" width="28" height="18" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#60a5fa" font-family="monospace">TK</text>' },
+    { id: 'wp-400', cat: 'Großgeräte & PV', name: 'Wärmepumpe 400V', code: 'WP', svg: '<rect x="7" y="7" width="26" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#ef4444" font-family="monospace">WP</text>' },
+    { id: 'wallbox', cat: 'Großgeräte & PV', name: 'Wallbox 11kW', code: 'EV', svg: '<rect x="10" y="7" width="20" height="26" rx="3" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">EV</text>' },
+    { id: 'pv-mod', cat: 'Großgeräte & PV', name: 'PV-Generator / Strings', code: 'PV', svg: '<rect x="6" y="9" width="28" height="22" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><line x1="15" y1="9" x2="15" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="25" y1="9" x2="25" y2="31" stroke="#eab308" stroke-width="1.5"/><line x1="6" y1="20" x2="34" y2="20" stroke="#eab308" stroke-width="1.5"/>' },
+    { id: 'pv-inv', cat: 'Großgeräte & PV', name: 'PV-Wechselrichter', code: 'WR', svg: '<rect x="7" y="8" width="26" height="24" rx="2" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="10" fill="#eab308" font-family="monospace">WR</text>' },
+    { id: 'pv-bat', cat: 'Großgeräte & PV', name: 'Batteriespeicher (BESS)', code: 'BAT', svg: '<rect x="9" y="8" width="22" height="24" rx="2" fill="none" stroke="#22c55e" stroke-width="2"/><rect x="13" y="13" width="14" height="5" fill="#22c55e"/><rect x="13" y="21" width="14" height="5" fill="#22c55e"/>' },
+    { id: 'backup-sw', cat: 'Großgeräte & PV', name: 'Ersatzstrom / Umschaltung', code: 'ENW', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#facc15" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#facc15" font-family="monospace">NOT</text>' },
+    { id: 'jacuzzi', cat: 'Großgeräte & PV', name: 'Jacuzzi 400V Vorsorge', code: 'SPA', svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="#06b6d4" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5"/>' },
+    { id: 'heater-ir', cat: 'Großgeräte & PV', name: 'IR-Heizstrahler', code: 'IR', svg: '<rect x="7" y="14" width="26" height="12" rx="2" fill="none" stroke="#f97316" stroke-width="2"/><path d="M12 30 Q16 27 20 30 T28 30" fill="none" stroke="#f97316" stroke-width="1.6"/>' },
 
-    { id: 'lan-dup', cat: 'Netz & Infra', name: 'LAN Duplex Cat.7', code: 'LAN', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">CAT7</text>' },
-    { id: 'wifi-ap', cat: 'Netz & Infra', name: 'WLAN Access Point', code: 'AP', svg: '<circle cx="20" cy="24" r="3" fill="#a855f7"/><path d="M13 18 A10 10 0 0 1 27 18" fill="none" stroke="#a855f7" stroke-width="2"/>' },
-    { id: 'rev-30', cat: 'Netz & Infra', name: 'Revisionsklappe 30x30', code: 'REV', svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#cbd5e1" font-family="monospace">REV</text>' },
-    { id: 'reed', cat: 'Netz & Infra', name: 'Reed-Kontakt Fenster', code: 'RK', svg: '<rect x="10" y="14" width="20" height="12" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#22c55e"/>' },
-    { id: 'vert', cat: 'Netz & Infra', name: 'Verteiler / Schrank', code: 'HV', svg: '<rect x="9" y="6" width="22" height="28" fill="none" stroke="#f87171" stroke-width="2"/><line x1="9" y1="13" x2="31" y2="13" stroke="#f87171" stroke-width="1.5"/>' },
+    // Schränke, Netz & Leerrohre
+    { id: 'zaehler', cat: 'Schränke & Rohr', name: 'Zähler- / HAK-Schrank', code: 'ZÄ', svg: '<rect x="7" y="6" width="26" height="28" fill="none" stroke="#ef4444" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="9" fill="#ef4444" font-family="monospace">ZÄ</text>' },
+    { id: 'vert', cat: 'Schränke & Rohr', name: 'Haupt-/Geschoss-Verteiler', code: 'UV', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#f87171" stroke-width="2"/><line x1="8" y1="13" x2="32" y2="13" stroke="#f87171" stroke-width="1.5"/><text x="20" y="26" text-anchor="middle" font-size="8" fill="#f87171" font-family="monospace">UV</text>' },
+    { id: 'lox-rack', cat: 'Schränke & Rohr', name: 'Loxone Schaltschrank', code: 'LOX-S', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#22c55e" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#22c55e" font-family="monospace">LOX</text>' },
+    { id: 'net-rack', cat: 'Schränke & Rohr', name: 'Netzwerkschrank (19")', code: 'RACK', svg: '<rect x="8" y="6" width="24" height="28" fill="none" stroke="#a855f7" stroke-width="2"/><line x1="11" y1="12" x2="29" y2="12" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="18" x2="29" y2="18" stroke="#a855f7" stroke-width="1.5"/><line x1="11" y1="24" x2="29" y2="24" stroke="#a855f7" stroke-width="1.5"/>' },
+    { id: 'lan-dup', cat: 'Schränke & Rohr', name: 'LAN Duplex Cat.7', code: 'LAN', svg: '<rect x="8" y="10" width="24" height="20" rx="2" fill="none" stroke="#a855f7" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#a855f7" font-family="monospace">CAT7</text>' },
+    { id: 'wifi-ap', cat: 'Schränke & Rohr', name: 'WLAN Access Point', code: 'AP', svg: '<circle cx="20" cy="24" r="3" fill="#a855f7"/><path d="M13 18 A10 10 0 0 1 27 18" fill="none" stroke="#a855f7" stroke-width="2"/>' },
+    { id: 'lwl-pipe', cat: 'Schränke & Rohr', name: 'Leerrohr Glasfaser (LWL)', code: 'LWL', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#ec4899" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#ec4899" font-family="monospace">LWL</text>' },
+    { id: 'pipe-m40', cat: 'Schränke & Rohr', name: 'Leerrohr M32/M40', code: 'M40', svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="#eab308" stroke-width="2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#eab308" font-family="monospace">M40</text>' },
+    { id: 'pipe-m50', cat: 'Schränke & Rohr', name: 'Reserve UG→OG (M40/M50)', code: 'M50↑', svg: '<rect x="8" y="8" width="24" height="24" rx="2" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 2"/><path d="M20 27 V13 M15 18 L20 13 L25 18" fill="none" stroke="#e2e8f0" stroke-width="2"/>' },
+    { id: 'rev-30', cat: 'Schränke & Rohr', name: 'Revisionsklappe 30x30', code: 'REV', svg: '<rect x="7" y="7" width="26" height="26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><text x="20" y="23" text-anchor="middle" font-size="8" fill="#cbd5e1" font-family="monospace">REV</text>' },
+    { id: 'reed', cat: 'Schränke & Rohr', name: 'Reed-Kontakt Fenster', code: 'RK', svg: '<rect x="10" y="14" width="20" height="12" fill="none" stroke="#22c55e" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#22c55e"/>' },
   ];
 
-  const CATEGORIES = ['Alle', 'Steckdosen', 'Licht & Loxone', 'KWL & Klima', 'Großgeräte', 'Netz & Infra'];
+  const CATEGORIES = ['Alle', 'Steckdosen', 'Licht & Beschattung', 'KWL & Klima', 'Großgeräte & PV', 'Schränke & Rohr'];
 
   const state = {
     tool: 'select',
@@ -390,16 +414,10 @@
 
   function saveDraft() {
     try {
-      const payload = {
-        scales: state.scales,
-        symbols: state.symbols,
-        cables: state.cables,
-        symbolScale: state.symbolScale,
-        pdfOpacity: state.pdfOpacity,
-        reserveFactor: state.reserveFactor,
-        savedAt: Date.now(),
-      };
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+        scales: state.scales, symbols: state.symbols, cables: state.cables,
+        symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity, reserveFactor: state.reserveFactor, savedAt: Date.now(),
+      }));
     } catch (_) {}
   }
 
@@ -410,8 +428,7 @@
     state.symbolScale = clamped;
     els.symbolScaleRange.value = String(Math.round(clamped * 100));
     els.symbolScaleLabel.textContent = `${Math.round(clamped * 100)}%`;
-    saveDraft();
-    renderOverlay();
+    saveDraft(); renderOverlay();
   }
 
   function applyPdfOpacity(opacity) {
@@ -426,9 +443,7 @@
   function pushUndo() {
     state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
     if (state.undoStack.length > 50) state.undoStack.shift();
-    state.redoStack = [];
-    markDirty();
-    updateUndoRedoButtons();
+    state.redoStack = []; markDirty(); updateUndoRedoButtons();
   }
 
   function undo() {
@@ -436,8 +451,7 @@
     state.redoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
     const snap = JSON.parse(state.undoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
-    state.selectedId = null; state.selectedKind = null;
-    markDirty(); updateUndoRedoButtons(); renderAll();
+    state.selectedId = null; state.selectedKind = null; markDirty(); updateUndoRedoButtons(); renderAll();
   }
 
   function redo() {
@@ -445,8 +459,7 @@
     state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
     const snap = JSON.parse(state.redoStack.pop());
     state.symbols = snap.symbols; state.cables = snap.cables; state.scales = snap.scales || {};
-    state.selectedId = null; state.selectedKind = null;
-    markDirty(); updateUndoRedoButtons(); renderAll();
+    state.selectedId = null; state.selectedKind = null; markDirty(); updateUndoRedoButtons(); renderAll();
   }
 
   function updateUndoRedoButtons() {
@@ -455,12 +468,8 @@
   }
 
   function setTool(tool) {
-    if (state.tool === 'cable' && tool !== 'cable' && state.draftCable && state.draftCable.points.length >= 2) {
-      commitDraftCable();
-    }
-    state.tool = tool;
-    state.draftCable = null;
-    state.draftCal = null;
+    if (state.tool === 'cable' && tool !== 'cable' && state.draftCable && state.draftCable.points.length >= 2) commitDraftCable();
+    state.tool = tool; state.draftCable = null; state.draftCal = null;
     els.finishCableBtn.classList.add('hidden');
     document.querySelectorAll('.tool-btn').forEach(btn => {
       const active = btn.dataset.tool === tool;
@@ -473,32 +482,25 @@
 
   function clientToPlan(clientX, clientY) {
     const rect = els.overlaySvg.getBoundingClientRect();
-    return {
-      x: (clientX - rect.left) / state.zoom,
-      y: (clientY - rect.top) / state.zoom,
-    };
+    return { x: (clientX - rect.left) / state.zoom, y: (clientY - rect.top) / state.zoom };
   }
 
   function snapOrtho(anchor, pt) {
     if (!state.orthoSnap || !anchor) return { x: Math.round(pt.x), y: Math.round(pt.y) };
-    const dx = pt.x - anchor.x;
-    const dy = pt.y - anchor.y;
+    const dx = pt.x - anchor.x, dy = pt.y - anchor.y;
     if (Math.abs(dx) >= Math.abs(dy)) return { x: Math.round(pt.x), y: Math.round(anchor.y) };
     return { x: Math.round(anchor.x), y: Math.round(pt.y) };
   }
 
   function polylinePxLength(pts) {
     let len = 0;
-    for (let i = 1; i < pts.length; i++) {
-      len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    }
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
     return len;
   }
 
   function pxToMeters(px, page) {
     const ppm = state.scales[page];
-    if (!ppm || ppm <= 0) return null;
-    return px / ppm;
+    return (!ppm || ppm <= 0) ? null : px / ppm;
   }
 
   function applyZoom(newZoom) {
@@ -514,70 +516,43 @@
   }
 
   function drawDemoPlan() {
-    state.pdfDoc = null;
-    state.totalPages = 1;
-    state.currentPage = 1;
-    state.pageWidth = 1120;
-    state.pageHeight = 760;
+    state.pdfDoc = null; state.totalPages = 1; state.currentPage = 1; state.pageWidth = 1120; state.pageHeight = 760;
     els.pageControls.classList.add('hidden');
-    els.pdfCanvas.width = state.pageWidth;
-    els.pdfCanvas.height = state.pageHeight;
-
+    els.pdfCanvas.width = state.pageWidth; els.pdfCanvas.height = state.pageHeight;
     const ctx = els.pdfCanvas.getContext('2d');
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, state.pageWidth, state.pageHeight);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(50, 50, 1020, 660);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, state.pageWidth, state.pageHeight);
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.strokeRect(50, 50, 1020, 660);
     ctx.lineWidth = 2;
-    ctx.strokeRect(50, 50, 440, 340);
-    ctx.strokeRect(490, 50, 290, 340);
-    ctx.strokeRect(780, 50, 290, 340);
-    ctx.strokeRect(50, 390, 560, 320);
-    ctx.strokeRect(610, 390, 460, 320);
-
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 15px Inter, sans-serif';
-    ctx.fillText('EG Wohnen / Essen (Demo)', 70, 80);
-    ctx.fillText('Küche', 510, 80);
-    ctx.fillText('Diele / Garderobe', 800, 80);
-    ctx.fillText('UG Büro 14,75 m²', 70, 420);
-    ctx.fillText('UG Technik / KWL / WP', 630, 420);
-
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(70, 685); ctx.lineTo(270, 685); ctx.stroke();
-    ctx.font = '12px JetBrains Mono, monospace';
-    ctx.fillText('Referenz: 2,00 m', 70, 675);
+    ctx.strokeRect(50, 50, 440, 340); ctx.strokeRect(490, 50, 290, 340); ctx.strokeRect(780, 50, 290, 340);
+    ctx.strokeRect(50, 390, 560, 320); ctx.strokeRect(610, 390, 460, 320);
+    ctx.fillStyle = '#475569'; ctx.font = '600 15px Inter, sans-serif';
+    ctx.fillText('EG Wohnen / Essen (Demo)', 70, 80); ctx.fillText('Küche', 510, 80); ctx.fillText('Diele / Garderobe', 800, 80);
+    ctx.fillText('UG Büro 14,75 m²', 70, 420); ctx.fillText('UG Technik / KWL / WP / PV', 630, 420);
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, 685); ctx.lineTo(270, 685); ctx.stroke();
+    ctx.font = '12px JetBrains Mono, monospace'; ctx.fillText('Referenz: 2,00 m', 70, 675);
     state.scales[1] = 100;
 
     if (state.symbols.length === 0 && state.cables.length === 0) {
       state.symbols = [
-        { id: uid(), page: 1, type: 'sd-5', x: 240, y: 120, rot: 0, label: 'TV-Wand', note: '5-fach + Cat.7' },
+        { id: uid(), page: 1, type: 'tv-ans', x: 240, y: 120, rot: 0, label: 'TV', note: 'Wohnen' },
         { id: uid(), page: 1, type: 'sd-4', x: 560, y: 180, rot: 0, label: 'Küche', note: 'Arbeitsfläche' },
         { id: uid(), page: 1, type: 'kwl-unit', x: 760, y: 520, rot: 0, label: 'LG450', note: 'Enthalpie' },
-        { id: uid(), page: 1, type: 'wp-400', x: 940, y: 520, rot: 0, label: 'WP', note: '400V' },
-        { id: uid(), page: 1, type: 'wm', x: 700, y: 630, rot: 0, label: 'WM', note: 'eigener Kreis' },
-        { id: uid(), page: 1, type: 'tr', x: 790, y: 630, rot: 0, label: 'TR', note: 'eigener Kreis' },
-        { id: uid(), page: 1, type: 'ac-split', x: 280, y: 240, rot: 0, label: 'Split', note: 'Kühlen' },
+        { id: uid(), page: 1, type: 'pv-inv', x: 920, y: 520, rot: 0, label: 'WR', note: 'PV' },
+        { id: uid(), page: 1, type: 'pv-bat', x: 990, y: 520, rot: 0, label: 'BAT', note: 'Speicher' },
+        { id: uid(), page: 1, type: 'net-rack', x: 840, y: 630, rot: 0, label: 'RACK', note: '19"' },
+        { id: uid(), page: 1, type: 'raffstore', x: 180, y: 260, rot: 0, label: 'RAF', note: 'West' },
       ];
       state.cables = [
-        { id: uid(), page: 1, type: 'NYM-J 3x2,5', label: 'Steckdosen EG', points: [{ x: 240, y: 120 }, { x: 240, y: 180 }, { x: 560, y: 180 }] },
-        { id: uid(), page: 1, type: 'KWL/Klima', label: 'KWL Steigzone', points: [{ x: 760, y: 520 }, { x: 760, y: 240 }, { x: 280, y: 240 }] },
+        { id: uid(), page: 1, type: 'Reserve UG-OG', label: 'Steigzone M50', points: [{ x: 840, y: 630 }, { x: 840, y: 200 }] },
       ];
     }
-
-    applyPdfOpacity(state.pdfOpacity);
-    applyZoom(state.zoom);
-    renderAll();
+    applyPdfOpacity(state.pdfOpacity); applyZoom(state.zoom); renderAll();
   }
 
   async function loadPdfFile(file) {
     const buf = await file.arrayBuffer();
     const doc = await pdfjsLib.getDocument({ data: buf }).promise;
-    state.pdfDoc = doc;
-    state.totalPages = doc.numPages;
-    state.currentPage = 1;
+    state.pdfDoc = doc; state.totalPages = doc.numPages; state.currentPage = 1;
     els.pageControls.classList.toggle('hidden', doc.numPages <= 1);
     await renderPdfPage(1);
   }
@@ -586,19 +561,13 @@
     if (!state.pdfDoc) return;
     const page = await state.pdfDoc.getPage(pageNum);
     const baseVp = page.getViewport({ scale: 1 });
-    const maxImportDim = 3200;
-    const scale = Math.min(1.5, maxImportDim / Math.max(baseVp.width, baseVp.height));
+    const scale = Math.min(1.5, 3200 / Math.max(baseVp.width, baseVp.height));
     const vp = page.getViewport({ scale });
-    state.pageWidth = Math.round(vp.width);
-    state.pageHeight = Math.round(vp.height);
-    els.pdfCanvas.width = state.pageWidth;
-    els.pdfCanvas.height = state.pageHeight;
-    const ctx = els.pdfCanvas.getContext('2d');
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    state.pageWidth = Math.round(vp.width); state.pageHeight = Math.round(vp.height);
+    els.pdfCanvas.width = state.pageWidth; els.pdfCanvas.height = state.pageHeight;
+    await page.render({ canvasContext: els.pdfCanvas.getContext('2d'), viewport: vp }).promise;
     els.pageInfo.textContent = `${pageNum} / ${state.totalPages}`;
-    applyPdfOpacity(state.pdfOpacity);
-    applyZoom(state.zoom);
-    renderAll();
+    applyPdfOpacity(state.pdfOpacity); applyZoom(state.zoom); renderAll();
   }
 
   function renderSymbolLibrary() {
@@ -607,91 +576,65 @@
       const active = state.activeCategory === cat;
       return `<button data-cat="${cat}" class="cat-btn px-2 py-0.5 rounded text-[11px] border ${active ? 'bg-sky-500/20 text-sky-300 border-sky-400/50' : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'}">${cat}</button>`;
     }).join('');
+    els.categoryTabs.querySelectorAll('.cat-btn').forEach(btn => btn.addEventListener('click', () => { state.activeCategory = btn.dataset.cat; renderSymbolLibrary(); }));
 
-    els.categoryTabs.querySelectorAll('.cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => { state.activeCategory = btn.dataset.cat; renderSymbolLibrary(); });
-    });
-
-    const filtered = SYMBOLS.filter(s => {
-      const catOk = state.activeCategory === 'Alle' || s.cat === state.activeCategory;
-      const qOk = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.cat.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-
-    els.symbolList.innerHTML = filtered.map(s => {
-      const sel = state.selectedSymbolType === s.id;
-      return `
-        <button data-sym="${s.id}" class="symbol-item ${sel ? 'selected-symbol' : ''} flex flex-col items-center p-2 rounded-lg bg-slate-800/70 border border-slate-700/80 hover:border-sky-400/60 text-center transition">
-          <svg viewBox="0 0 40 40" class="w-8 h-8 text-slate-100">${s.svg}</svg>
-          <span class="text-[11px] font-medium text-slate-200 leading-tight mt-1">${s.name}</span>
-          <span class="text-[9px] font-mono text-slate-400">${s.code}</span>
-        </button>
-      `;
-    }).join('');
-
-    els.symbolList.querySelectorAll('.symbol-item').forEach(btn => {
-      btn.addEventListener('click', () => { state.selectedSymbolType = btn.dataset.sym; setTool('place'); renderSymbolLibrary(); });
-    });
+    const filtered = SYMBOLS.filter(s => (state.activeCategory === 'Alle' || s.cat === state.activeCategory) && (!q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.cat.toLowerCase().includes(q)));
+    els.symbolList.innerHTML = filtered.map(s => `
+      <button data-sym="${s.id}" class="symbol-item ${state.selectedSymbolType === s.id ? 'selected-symbol' : ''} flex flex-col items-center p-2 rounded-lg bg-slate-800/70 border border-slate-700/80 hover:border-sky-400/60 text-center transition">
+        <svg viewBox="0 0 40 40" class="w-8 h-8 text-slate-100">${s.svg}</svg>
+        <span class="text-[11px] font-medium text-slate-200 leading-tight mt-1">${s.name}</span>
+        <span class="text-[9px] font-mono text-slate-400">${s.code}</span>
+      </button>
+    `).join('');
+    els.symbolList.querySelectorAll('.symbol-item').forEach(btn => btn.addEventListener('click', () => { state.selectedSymbolType = btn.dataset.sym; setTool('place'); renderSymbolLibrary(); }));
   }
 
   function renderOverlay() {
-    const svg = els.overlaySvg;
-    svg.innerHTML = '';
+    const svg = els.overlaySvg; svg.innerHTML = '';
     const sScale = state.symbolScale;
 
     state.cables.filter(c => c.page === state.currentPage).forEach(c => {
       const st = CABLE_STYLES[c.type] || { color: '#38bdf8', dash: '' };
       const isSel = state.selectedKind === 'cable' && state.selectedId === c.id;
       const ptsStr = c.points.map(p => `${p.x},${p.y}`).join(' ');
-
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.dataset.cableId = c.id;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.dataset.cableId = c.id;
 
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       hit.setAttribute('points', ptsStr); hit.setAttribute('fill', 'none'); hit.setAttribute('stroke', 'transparent');
-      hit.setAttribute('stroke-width', String(Math.max(10, 14 * sScale))); hit.style.cursor = 'pointer';
-      g.appendChild(hit);
+      hit.setAttribute('stroke-width', String(Math.max(10, 14 * sScale))); hit.style.cursor = 'pointer'; g.appendChild(hit);
 
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      line.setAttribute('points', ptsStr); line.setAttribute('fill', 'none');
-      line.setAttribute('stroke', isSel ? '#f43f5e' : st.color);
+      line.setAttribute('points', ptsStr); line.setAttribute('fill', 'none'); line.setAttribute('stroke', isSel ? '#f43f5e' : st.color);
       line.setAttribute('stroke-width', String((isSel ? 4 : 3) * Math.max(0.65, sScale)));
       if (st.dash) line.setAttribute('stroke-dasharray', st.dash);
-      line.setAttribute('stroke-linejoin', 'round'); line.setAttribute('stroke-linecap', 'round');
-      g.appendChild(line);
+      line.setAttribute('stroke-linejoin', 'round'); line.setAttribute('stroke-linecap', 'round'); g.appendChild(line);
 
-      const pxLen = polylinePxLength(c.points);
-      const mLen = pxToMeters(pxLen, c.page);
+      const pxLen = polylinePxLength(c.points), mLen = pxToMeters(pxLen, c.page);
       const mid = c.points[Math.floor(c.points.length / 2)] || c.points[0];
       if (mid) {
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', mid.x + 6 * sScale); txt.setAttribute('y', mid.y - 6 * sScale);
         txt.setAttribute('fill', '#0f172a'); txt.setAttribute('font-size', String(Math.max(8, 11 * sScale)));
         txt.setAttribute('font-family', 'JetBrains Mono, monospace'); txt.setAttribute('font-weight', '600');
-        const lenStr = mLen != null ? `${mLen.toFixed(1)}m` : `${Math.round(pxLen)}px`;
-        txt.textContent = `${c.label || c.type} (${lenStr})`;
+        txt.textContent = `${c.label || c.type} (${mLen != null ? `${mLen.toFixed(1)}m` : `${Math.round(pxLen)}px`})`;
         g.appendChild(txt);
       }
-
       if (isSel) {
         c.points.forEach((pt, idx) => {
           const handle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           handle.setAttribute('cx', pt.x); handle.setAttribute('cy', pt.y); handle.setAttribute('r', String(Math.max(4, 6 * sScale)));
           handle.setAttribute('fill', '#ffffff'); handle.setAttribute('stroke', '#f43f5e'); handle.setAttribute('stroke-width', '2');
-          handle.style.cursor = 'move'; handle.dataset.cableVertex = idx;
-          g.appendChild(handle);
+          handle.style.cursor = 'move'; handle.dataset.cableVertex = idx; g.appendChild(handle);
         });
       }
       svg.appendChild(g);
     });
 
     if (state.draftCable && state.draftCable.points.length > 0) {
-      const pts = [...state.draftCable.points];
-      if (state.draftCable.hoverPt) pts.push(state.draftCable.hoverPt);
+      const pts = [...state.draftCable.points]; if (state.draftCable.hoverPt) pts.push(state.draftCable.hoverPt);
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      poly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' '));
-      poly.setAttribute('fill', 'none'); poly.setAttribute('stroke', '#0284c7');
-      poly.setAttribute('stroke-width', String(3 * Math.max(0.65, sScale))); poly.setAttribute('stroke-dasharray', '6 4');
+      poly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' ')); poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', '#0284c7'); poly.setAttribute('stroke-width', String(3 * Math.max(0.65, sScale))); poly.setAttribute('stroke-dasharray', '6 4');
       svg.appendChild(poly);
     }
 
@@ -707,32 +650,21 @@
       const def = getSymbolDef(sym.type);
       const isSel = state.selectedKind === 'symbol' && state.selectedId === sym.id;
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.classList.add('plan-symbol-group');
-      if (isSel) g.classList.add('is-selected');
+      g.classList.add('plan-symbol-group'); if (isSel) g.classList.add('is-selected');
       g.dataset.symbolId = sym.id;
       g.setAttribute('transform', `translate(${sym.x},${sym.y}) scale(${sScale}) rotate(${sym.rot || 0})`);
 
       const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      ring.classList.add('selection-ring'); ring.setAttribute('r', '22');
-      ring.setAttribute('fill', 'rgba(56,189,248,0.2)'); ring.setAttribute('stroke', '#0284c7'); ring.setAttribute('stroke-width', '2');
+      ring.classList.add('selection-ring'); ring.setAttribute('r', '22'); ring.setAttribute('fill', 'rgba(56,189,248,0.2)'); ring.setAttribute('stroke', '#0284c7'); ring.setAttribute('stroke-width', '2');
       g.appendChild(ring);
-
       const bg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      bg.setAttribute('r', '17'); bg.setAttribute('fill', 'rgba(255,255,255,0.92)');
-      g.appendChild(bg);
-
+      bg.setAttribute('r', '17'); bg.setAttribute('fill', 'rgba(255,255,255,0.92)'); g.appendChild(bg);
       const inner = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      inner.setAttribute('transform', 'translate(-20,-20)'); inner.setAttribute('color', '#0f172a');
-      inner.innerHTML = def.svg;
-      g.appendChild(inner);
-
+      inner.setAttribute('transform', 'translate(-20,-20)'); inner.setAttribute('color', '#0f172a'); inner.innerHTML = def.svg; g.appendChild(inner);
       const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      lbl.setAttribute('y', '28'); lbl.setAttribute('text-anchor', 'middle');
-      lbl.setAttribute('font-size', '10'); lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
-      lbl.setAttribute('font-weight', '600'); lbl.setAttribute('fill', '#0f172a');
-      lbl.textContent = sym.label || def.code;
-      g.appendChild(lbl);
-
+      lbl.setAttribute('y', '28'); lbl.setAttribute('text-anchor', 'middle'); lbl.setAttribute('font-size', '10');
+      lbl.setAttribute('font-family', 'JetBrains Mono, monospace'); lbl.setAttribute('font-weight', '600'); lbl.setAttribute('fill', '#0f172a');
+      lbl.textContent = sym.label || def.code; g.appendChild(lbl);
       svg.appendChild(g);
     });
   }
@@ -740,161 +672,74 @@
   function getBomData(scope = state.countScope) {
     const syms = scope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
     const cabs = scope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
-
     const symMap = new Map();
-    syms.forEach(s => {
-      const def = getSymbolDef(s.type);
-      const cur = symMap.get(s.type) || { code: def.code, name: def.name, cat: def.cat, count: 0 };
-      cur.count += 1;
-      symMap.set(s.type, cur);
-    });
-
+    syms.forEach(s => { const def = getSymbolDef(s.type); const cur = symMap.get(s.type) || { code: def.code, name: def.name, cat: def.cat, count: 0 }; cur.count += 1; symMap.set(s.type, cur); });
     const cabMap = new Map();
     cabs.forEach(c => {
-      const px = polylinePxLength(c.points);
-      const m = pxToMeters(px, c.page);
+      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
       const cur = cabMap.get(c.type) || { type: c.type, count: 0, px: 0, m: 0, hasM: false };
-      cur.count += 1; cur.px += px;
-      if (m != null) { cur.m += m; cur.hasM = true; }
-      cabMap.set(c.type, cur);
+      cur.count += 1; cur.px += px; if (m != null) { cur.m += m; cur.hasM = true; } cabMap.set(c.type, cur);
     });
-
     const cableDetails = cabs.map(c => {
-      const px = polylinePxLength(c.points);
-      const m = pxToMeters(px, c.page);
-      return {
-        page: c.page,
-        type: c.type,
-        label: c.label || '-',
-        netM: m != null ? Number(m.toFixed(2)) : null,
-        resM: m != null ? Number((m * state.reserveFactor).toFixed(2)) : null,
-        px: Math.round(px),
-        net: m != null ? `${m.toFixed(2)} m` : `${Math.round(px)} px`,
-        res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '–',
-      };
+      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
+      return { page: c.page, type: c.type, label: c.label || '-', netM: m != null ? Number(m.toFixed(2)) : null, resM: m != null ? Number((m * state.reserveFactor).toFixed(2)) : null, px: Math.round(px), net: m != null ? `${m.toFixed(2)} m` : `${Math.round(px)} px`, res: m != null ? `${(m * state.reserveFactor).toFixed(2)} m` : '–' };
     });
-
-    return {
-      scope,
-      reservePct: Math.round((state.reserveFactor - 1) * 100),
-      scalePxPerMeter: state.scales[state.currentPage] || null,
-      symbols: [...symMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
-      cables: [...cabMap.values()].sort((a, b) => a.type.localeCompare(b.type)),
-      cableDetails,
-    };
+    return { scope, reservePct: Math.round((state.reserveFactor - 1) * 100), scalePxPerMeter: state.scales[state.currentPage] || null, symbols: [...symMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)), cables: [...cabMap.values()].sort((a, b) => a.type.localeCompare(b.type)), cableDetails };
   }
 
   function buildBomMarkdown(scope = state.countScope) {
     const bom = getBomData(scope);
-    const lines = [
+    return [
       `# Elektroplan Stückliste (${scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt'})`,
       `- Maßstab Seite ${state.currentPage}: ${bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert'}`,
-      `- Reserve: +${bom.reservePct}%`,
-      '',
-      '## 1. Symbole / Geräte',
-      '| Code | Bezeichnung | Kategorie | Anzahl |',
-      '|---|---|---|---:|',
-      ...bom.symbols.map(s => `| ${s.code} | ${s.name} | ${s.cat} | ${s.count} |`),
-      '',
-      '## 2. Leitungen / Trassen (Summen)',
-      `| Typ | Anzahl | Netto (m) | Mit +${bom.reservePct}% (m) |`,
-      '|---|---:|---:|---:|',
-      ...bom.cables.map(c => `| ${c.type} | ${c.count} | ${c.hasM ? c.m.toFixed(2) : `${Math.round(c.px)} px`} | ${c.hasM ? (c.m * state.reserveFactor).toFixed(2) : '–'} |`),
-      '',
-      '## 3. Einzelne Trassen',
-      '| Seite | Typ | Bezeichnung | Netto | Mit Reserve |',
-      '|---:|---|---|---:|---:|',
+      `- Reserve: +${bom.reservePct}%`, '',
+      '## 1. Symbole / Geräte', '| Code | Bezeichnung | Kategorie | Anzahl |', '|---|---|---|---:|',
+      ...bom.symbols.map(s => `| ${s.code} | ${s.name} | ${s.cat} | ${s.count} |`), '',
+      '## 2. Leitungen / Trassen (Summen)', `| Typ | Anzahl | Netto (m) | Mit +${bom.reservePct}% (m) |`, '|---|---:|---:|---:|',
+      ...bom.cables.map(c => `| ${c.type} | ${c.count} | ${c.hasM ? c.m.toFixed(2) : `${Math.round(c.px)} px`} | ${c.hasM ? (c.m * state.reserveFactor).toFixed(2) : '–'} |`), '',
+      '## 3. Einzelne Trassen', '| Seite | Typ | Bezeichnung | Netto | Mit Reserve |', '|---:|---|---|---:|---:|',
       ...bom.cableDetails.map(d => `| ${d.page} | ${d.type} | ${d.label} | ${d.net} | ${d.res} |`),
-    ];
-    return lines.join('\n');
+    ].join('\n');
   }
 
   function renderStatsAndBom() {
     const syms = state.countScope === 'page' ? state.symbols.filter(s => s.page === state.currentPage) : state.symbols;
     const cabs = state.countScope === 'page' ? state.cables.filter(c => c.page === state.currentPage) : state.cables;
-    els.countSymbols.textContent = syms.length;
-    els.countCables.textContent = cabs.length;
-
-    let totalM = 0, hasUnscaled = false;
-    const cableSums = {};
+    els.countSymbols.textContent = syms.length; els.countCables.textContent = cabs.length;
+    let totalM = 0, hasUnscaled = false; const cableSums = {};
     cabs.forEach(c => {
-      const px = polylinePxLength(c.points);
-      const m = pxToMeters(px, c.page);
+      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page);
       if (m == null) hasUnscaled = true; else totalM += m;
       if (!cableSums[c.type]) cableSums[c.type] = { count: 0, px: 0, m: 0, hasM: false };
-      cableSums[c.type].count += 1; cableSums[c.type].px += px;
-      if (m != null) { cableSums[c.type].m += m; cableSums[c.type].hasM = true; }
+      cableSums[c.type].count += 1; cableSums[c.type].px += px; if (m != null) { cableSums[c.type].m += m; cableSums[c.type].hasM = true; }
     });
-
-    if (cabs.length === 0) {
-      els.totalMetersNet.textContent = '0,0 m'; els.totalMetersRes.textContent = '0,0 m';
-    } else if (hasUnscaled && totalM === 0) {
-      els.totalMetersNet.textContent = '–'; els.totalMetersRes.textContent = '–';
-    } else {
-      els.totalMetersNet.textContent = `${totalM.toFixed(1)} m${hasUnscaled ? '*' : ''}`;
-      els.totalMetersRes.textContent = `${(totalM * state.reserveFactor).toFixed(1)} m`;
-    }
-
+    if (!cabs.length) { els.totalMetersNet.textContent = '0,0 m'; els.totalMetersRes.textContent = '0,0 m'; }
+    else if (hasUnscaled && totalM === 0) { els.totalMetersNet.textContent = '–'; els.totalMetersRes.textContent = '–'; }
+    else { els.totalMetersNet.textContent = `${totalM.toFixed(1)} m${hasUnscaled ? '*' : ''}`; els.totalMetersRes.textContent = `${(totalM * state.reserveFactor).toFixed(1)} m`; }
     const ppm = state.scales[state.currentPage];
     els.scaleStatus.textContent = ppm ? `Maßstab S.${state.currentPage}: ${ppm.toFixed(1)} px/m` : 'Maßstab: nicht kalibriert';
 
-    const symCounts = {};
-    syms.forEach(s => { symCounts[s.type] = (symCounts[s.type] || 0) + 1; });
+    const symCounts = {}; syms.forEach(s => { symCounts[s.type] = (symCounts[s.type] || 0) + 1; });
     const symEntries = Object.entries(symCounts).sort((a, b) => b[1] - a[1]);
-    els.bomSymbols.innerHTML = symEntries.length
-      ? symEntries.map(([type, cnt]) => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${getSymbolDef(type).name}</span><span class="font-mono text-sky-300">${cnt}x</span></div>`).join('')
-      : '<div class="text-slate-500">Keine Symbole</div>';
-
+    els.bomSymbols.innerHTML = symEntries.length ? symEntries.map(([type, cnt]) => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${getSymbolDef(type).name}</span><span class="font-mono text-sky-300">${cnt}x</span></div>`).join('') : '<div class="text-slate-500">Keine Symbole</div>';
     const cabEntries = Object.entries(cableSums);
-    els.bomCables.innerHTML = cabEntries.length
-      ? cabEntries.map(([type, info]) => {
-          const val = info.hasM ? `${info.m.toFixed(1)} m (${(info.m * state.reserveFactor).toFixed(1)} m)` : `${Math.round(info.px)} px`;
-          return `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${type} (${info.count})</span><span class="font-mono text-emerald-300">${val}</span></div>`;
-        }).join('')
-      : '<div class="text-slate-500">Keine Trassen</div>';
+    els.bomCables.innerHTML = cabEntries.length ? cabEntries.map(([type, info]) => `<div class="flex justify-between bg-slate-800/70 px-2 py-1 rounded"><span class="truncate text-slate-200">${type} (${info.count})</span><span class="font-mono text-emerald-300">${info.hasM ? `${info.m.toFixed(1)} m (${(info.m * state.reserveFactor).toFixed(1)} m)` : `${Math.round(info.px)} px`}</span></div>`).join('') : '<div class="text-slate-500">Keine Trassen</div>';
   }
 
   function renderInspector() {
-    if (!state.selectedId) {
-      els.selectionBadge.textContent = 'Keine Auswahl';
-      els.inspectorBody.innerHTML = '<div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>';
-      return;
-    }
+    if (!state.selectedId) { els.selectionBadge.textContent = 'Keine Auswahl'; els.inspectorBody.innerHTML = '<div class="text-slate-400">Wähle ein Symbol oder eine Trasse aus. <span class="text-slate-200">Entf</span> löscht die Auswahl.</div>'; return; }
     if (state.selectedKind === 'symbol') {
-      const sym = state.symbols.find(s => s.id === state.selectedId);
-      if (!sym) return;
-      const def = getSymbolDef(sym.type);
-      els.selectionBadge.textContent = def.code;
-      els.inspectorBody.innerHTML = `
-        <div class="font-semibold text-white">${def.name}</div>
-        <label class="block text-slate-400">Beschriftung
-          <input id="inspLabel" type="text" value="${sym.label || ''}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
-        </label>
-        <div class="flex gap-1.5">
-          <button id="rotLeftBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↺ -45°</button>
-          <button id="rotRightBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↻ +45°</button>
-          <button id="delSelBtn" class="px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Löschen</button>
-        </div>
-      `;
+      const sym = state.symbols.find(s => s.id === state.selectedId); if (!sym) return;
+      const def = getSymbolDef(sym.type); els.selectionBadge.textContent = def.code;
+      els.inspectorBody.innerHTML = `<div class="font-semibold text-white">${def.name}</div><label class="block text-slate-400">Beschriftung<input id="inspLabel" type="text" value="${sym.label || ''}" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /></label><div class="flex gap-1.5"><button id="rotLeftBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↺ -45°</button><button id="rotRightBtn" class="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↻ +45°</button><button id="delSelBtn" class="px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Löschen</button></div>`;
       document.getElementById('inspLabel').addEventListener('input', e => { sym.label = e.target.value; markDirty(); renderOverlay(); });
       document.getElementById('rotLeftBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot - 45) % 360; renderOverlay(); });
       document.getElementById('rotRightBtn').addEventListener('click', () => { pushUndo(); sym.rot = (sym.rot + 45) % 360; renderOverlay(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
     } else if (state.selectedKind === 'cable') {
-      const c = state.cables.find(x => x.id === state.selectedId);
-      if (!c) return;
-      const px = polylinePxLength(c.points);
-      const m = pxToMeters(px, c.page);
-      els.selectionBadge.textContent = m != null ? `${m.toFixed(1)} m` : `${Math.round(px)} px`;
-      els.inspectorBody.innerHTML = `
-        <div class="font-semibold text-white">Trasse (${c.points.length} Punkte)</div>
-        <select id="inspCableType" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
-          ${Object.keys(CABLE_STYLES).map(k => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${k}</option>`).join('')}
-        </select>
-        <input id="inspCableLabel" type="text" value="${c.label || ''}" placeholder="Bezeichnung" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" />
-        <div class="text-slate-300 font-mono">Netto: ${m != null ? m.toFixed(2) + ' m' : 'Maßstab fehlt'} · Reserve: ${m != null ? (m * state.reserveFactor).toFixed(2) + ' m' : '–'}</div>
-        <button id="delSelBtn" class="w-full py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Trasse löschen</button>
-      `;
+      const c = state.cables.find(x => x.id === state.selectedId); if (!c) return;
+      const px = polylinePxLength(c.points), m = pxToMeters(px, c.page); els.selectionBadge.textContent = m != null ? `${m.toFixed(1)} m` : `${Math.round(px)} px`;
+      els.inspectorBody.innerHTML = `<div class="font-semibold text-white">Trasse (${c.points.length} Punkte)</div><select id="inspCableType" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">${Object.keys(CABLE_STYLES).map(k => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${k}</option>`).join('')}</select><input id="inspCableLabel" type="text" value="${c.label || ''}" placeholder="Bezeichnung" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" /><div class="text-slate-300 font-mono">Netto: ${m != null ? m.toFixed(2) + ' m' : 'Maßstab fehlt'} · Reserve: ${m != null ? (m * state.reserveFactor).toFixed(2) + ' m' : '–'}</div><button id="delSelBtn" class="w-full py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white">Trasse löschen</button>`;
       document.getElementById('inspCableType').addEventListener('change', e => { pushUndo(); c.type = e.target.value; renderAll(); });
       document.getElementById('inspCableLabel').addEventListener('input', e => { c.label = e.target.value; markDirty(); renderOverlay(); renderStatsAndBom(); });
       document.getElementById('delSelBtn').addEventListener('click', deleteSelection);
@@ -902,69 +747,38 @@
   }
 
   function deleteSelection() {
-    if (!state.selectedId) return;
-    pushUndo();
+    if (!state.selectedId) return; pushUndo();
     if (state.selectedKind === 'symbol') state.symbols = state.symbols.filter(s => s.id !== state.selectedId);
     if (state.selectedKind === 'cable') state.cables = state.cables.filter(c => c.id !== state.selectedId);
-    state.selectedId = null; state.selectedKind = null;
-    renderAll();
+    state.selectedId = null; state.selectedKind = null; renderAll();
   }
 
   function commitDraftCable() {
     if (!state.draftCable || state.draftCable.points.length < 2) { state.draftCable = null; return; }
     pushUndo();
-    const type = document.getElementById('newCableType').value;
-    const label = document.getElementById('newCableLabel').value.trim();
-    const newCable = { id: uid(), page: state.currentPage, type, label, points: state.draftCable.points };
-    state.cables.push(newCable);
-    state.selectedKind = 'cable'; state.selectedId = newCable.id;
-    state.draftCable = null; els.finishCableBtn.classList.add('hidden');
-    renderAll();
+    const newCable = { id: uid(), page: state.currentPage, type: document.getElementById('newCableType').value, label: document.getElementById('newCableLabel').value.trim(), points: state.draftCable.points };
+    state.cables.push(newCable); state.selectedKind = 'cable'; state.selectedId = newCable.id; state.draftCable = null; els.finishCableBtn.classList.add('hidden'); renderAll();
   }
 
   function renderAll() { renderSymbolLibrary(); renderOverlay(); renderStatsAndBom(); renderInspector(); }
 
   els.overlaySvg.addEventListener('pointerdown', e => {
     const pt = clientToPlan(e.clientX, e.clientY);
-    if (state.tool === 'pan') {
-      state.panDrag = { startX: e.clientX, startY: e.clientY, scrollLeft: els.viewport.scrollLeft, scrollTop: els.viewport.scrollTop };
-      els.viewport.classList.add('panning-active'); return;
-    }
+    if (state.tool === 'pan') { state.panDrag = { startX: e.clientX, startY: e.clientY, scrollLeft: els.viewport.scrollLeft, scrollTop: els.viewport.scrollTop }; els.viewport.classList.add('panning-active'); return; }
     if (state.tool === 'calibrate') { state.draftCal = { start: pt, current: pt }; renderOverlay(); return; }
-    if (state.tool === 'place') {
-      pushUndo();
-      const def = getSymbolDef(state.selectedSymbolType);
-      const sym = { id: uid(), page: state.currentPage, type: def.id, x: Math.round(pt.x), y: Math.round(pt.y), rot: 0, label: def.code, note: '' };
-      state.symbols.push(sym); state.selectedKind = 'symbol'; state.selectedId = sym.id; renderAll(); return;
-    }
+    if (state.tool === 'place') { pushUndo(); const def = getSymbolDef(state.selectedSymbolType); const sym = { id: uid(), page: state.currentPage, type: def.id, x: Math.round(pt.x), y: Math.round(pt.y), rot: 0, label: def.code, note: '' }; state.symbols.push(sym); state.selectedKind = 'symbol'; state.selectedId = sym.id; renderAll(); return; }
     if (state.tool === 'cable') {
       if (e.button === 2) { commitDraftCable(); return; }
-      if (!state.draftCable) {
-        state.draftCable = { points: [{ x: Math.round(pt.x), y: Math.round(pt.y) }], hoverPt: pt, dragStart: pt };
-        els.finishCableBtn.classList.remove('hidden');
-      } else {
-        const last = state.draftCable.points[state.draftCable.points.length - 1];
-        const snapped = snapOrtho(last, pt);
-        if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped);
-        state.draftCable.dragStart = snapped;
-      }
+      if (!state.draftCable) { state.draftCable = { points: [{ x: Math.round(pt.x), y: Math.round(pt.y) }], hoverPt: pt, dragStart: pt }; els.finishCableBtn.classList.remove('hidden'); }
+      else { const last = state.draftCable.points[state.draftCable.points.length - 1]; const snapped = snapOrtho(last, pt); if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped); state.draftCable.dragStart = snapped; }
       renderOverlay(); return;
     }
     const vertexIdx = e.target.dataset?.cableVertex;
-    if (vertexIdx !== undefined && state.selectedKind === 'cable') {
-      const c = state.cables.find(x => x.id === state.selectedId);
-      if (c) { pushUndo(); state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) }; return; }
-    }
+    if (vertexIdx !== undefined && state.selectedKind === 'cable') { const c = state.cables.find(x => x.id === state.selectedId); if (c) { pushUndo(); state.drag = { kind: 'vertex', id: c.id, vertexIdx: Number(vertexIdx) }; return; } }
     const symEl = e.target.closest('[data-symbol-id]');
-    if (symEl) {
-      const sym = state.symbols.find(s => s.id === symEl.dataset.symbolId);
-      if (sym) { pushUndo(); state.selectedKind = 'symbol'; state.selectedId = sym.id; state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y }; renderAll(); return; }
-    }
+    if (symEl) { const sym = state.symbols.find(s => s.id === symEl.dataset.symbolId); if (sym) { pushUndo(); state.selectedKind = 'symbol'; state.selectedId = sym.id; state.drag = { kind: 'symbol', id: sym.id, offsetX: pt.x - sym.x, offsetY: pt.y - sym.y }; renderAll(); return; } }
     const cabEl = e.target.closest('[data-cable-id]');
-    if (cabEl) {
-      const c = state.cables.find(x => x.id === cabEl.dataset.cableId);
-      if (c) { pushUndo(); state.selectedKind = 'cable'; state.selectedId = c.id; state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) }; renderAll(); return; }
-    }
+    if (cabEl) { const c = state.cables.find(x => x.id === cabEl.dataset.cableId); if (c) { pushUndo(); state.selectedKind = 'cable'; state.selectedId = c.id; state.drag = { kind: 'cable', id: c.id, startPt: pt, origPoints: c.points.map(p => ({ ...p })) }; renderAll(); return; } }
     state.selectedId = null; state.selectedKind = null; renderAll();
   });
 
@@ -972,42 +786,22 @@
     if (state.panDrag) { els.viewport.scrollLeft = state.panDrag.scrollLeft - (e.clientX - state.panDrag.startX); els.viewport.scrollTop = state.panDrag.scrollTop - (e.clientY - state.panDrag.startY); return; }
     const pt = clientToPlan(e.clientX, e.clientY);
     if (state.draftCal) { state.draftCal.current = pt; renderOverlay(); return; }
-    if (state.tool === 'cable' && state.draftCable) {
-      const last = state.draftCable.points[state.draftCable.points.length - 1];
-      state.draftCable.hoverPt = snapOrtho(last, pt); renderOverlay(); return;
-    }
+    if (state.tool === 'cable' && state.draftCable) { state.draftCable.hoverPt = snapOrtho(state.draftCable.points[state.draftCable.points.length - 1], pt); renderOverlay(); return; }
     if (state.drag) {
-      if (state.drag.kind === 'symbol') {
-        const sym = state.symbols.find(s => s.id === state.drag.id);
-        if (sym) { sym.x = Math.round(pt.x - state.drag.offsetX); sym.y = Math.round(pt.y - state.drag.offsetY); renderOverlay(); }
-      } else if (state.drag.kind === 'cable') {
-        const c = state.cables.find(x => x.id === state.drag.id);
-        if (c) { const dx = pt.x - state.drag.startPt.x, dy = pt.y - state.drag.startPt.y; c.points = state.drag.origPoints.map(p => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })); renderOverlay(); }
-      } else if (state.drag.kind === 'vertex') {
-        const c = state.cables.find(x => x.id === state.drag.id);
-        if (c) { const prev = c.points[state.drag.vertexIdx - 1]; c.points[state.drag.vertexIdx] = snapOrtho(prev, pt); renderOverlay(); renderStatsAndBom(); }
-      }
+      if (state.drag.kind === 'symbol') { const sym = state.symbols.find(s => s.id === state.drag.id); if (sym) { sym.x = Math.round(pt.x - state.drag.offsetX); sym.y = Math.round(pt.y - state.drag.offsetY); renderOverlay(); } }
+      else if (state.drag.kind === 'cable') { const c = state.cables.find(x => x.id === state.drag.id); if (c) { const dx = pt.x - state.drag.startPt.x, dy = pt.y - state.drag.startPt.y; c.points = state.drag.origPoints.map(p => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })); renderOverlay(); } }
+      else if (state.drag.kind === 'vertex') { const c = state.cables.find(x => x.id === state.drag.id); if (c) { c.points[state.drag.vertexIdx] = snapOrtho(c.points[state.drag.vertexIdx - 1], pt); renderOverlay(); renderStatsAndBom(); } }
     }
   });
 
   window.addEventListener('pointerup', e => {
     if (state.panDrag) { state.panDrag = null; els.viewport.classList.remove('panning-active'); }
     if (state.tool === 'cable' && state.draftCable && state.draftCable.dragStart) {
-      const pt = clientToPlan(e.clientX, e.clientY);
-      const last = state.draftCable.points[state.draftCable.points.length - 1];
-      const snapped = snapOrtho(last, pt);
-      if (Math.hypot(snapped.x - state.draftCable.dragStart.x, snapped.y - state.draftCable.dragStart.y) > 28) {
-        if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped);
-        commitDraftCable(); return;
-      }
+      const pt = clientToPlan(e.clientX, e.clientY), last = state.draftCable.points[state.draftCable.points.length - 1], snapped = snapOrtho(last, pt);
+      if (Math.hypot(snapped.x - state.draftCable.dragStart.x, snapped.y - state.draftCable.dragStart.y) > 28) { if (Math.hypot(snapped.x - last.x, snapped.y - last.y) > 4) state.draftCable.points.push(snapped); commitDraftCable(); return; }
       state.draftCable.dragStart = null;
     }
-    if (state.draftCal) {
-      const px = Math.hypot(state.draftCal.current.x - state.draftCal.start.x, state.draftCal.current.y - state.draftCal.start.y);
-      state.draftCal = null; renderOverlay();
-      if (px > 12) { els.calPxInfo.textContent = `${px.toFixed(1)} px`; els.calModal.dataset.px = px; els.calModal.classList.remove('hidden'); els.calModal.classList.add('flex'); }
-      return;
-    }
+    if (state.draftCal) { const px = Math.hypot(state.draftCal.current.x - state.draftCal.start.x, state.draftCal.current.y - state.draftCal.start.y); state.draftCal = null; renderOverlay(); if (px > 12) { els.calPxInfo.textContent = `${px.toFixed(1)} px`; els.calModal.dataset.px = px; els.calModal.classList.remove('hidden'); els.calModal.classList.add('flex'); } return; }
     if (state.drag) { state.drag = null; markDirty(); renderStatsAndBom(); renderInspector(); }
   });
 
@@ -1031,53 +825,21 @@
   els.orthoToggleBtn.addEventListener('click', () => { state.orthoSnap = !state.orthoSnap; els.orthoToggleBtn.textContent = `90° Ortho: ${state.orthoSnap ? 'AN' : 'AUS'}`; });
   els.reserveSelect.addEventListener('change', e => { state.reserveFactor = Number(e.target.value); saveDraft(); renderStatsAndBom(); renderInspector(); });
 
-  document.getElementById('scopePageBtn').addEventListener('click', () => {
-    state.countScope = 'page';
-    document.getElementById('scopePageBtn').className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium';
-    document.getElementById('scopeAllBtn').className = 'px-2 py-0.5 rounded text-slate-400 hover:text-slate-200';
-    renderStatsAndBom();
-  });
-  document.getElementById('scopeAllBtn').addEventListener('click', () => {
-    state.countScope = 'all';
-    document.getElementById('scopeAllBtn').className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium';
-    document.getElementById('scopePageBtn').className = 'px-2 py-0.5 rounded text-slate-400 hover:text-slate-200';
-    renderStatsAndBom();
-  });
+  document.getElementById('scopePageBtn').addEventListener('click', () => { state.countScope = 'page'; document.getElementById('scopePageBtn').className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium'; document.getElementById('scopeAllBtn').className = 'px-2 py-0.5 rounded text-slate-400 hover:text-slate-200'; renderStatsAndBom(); });
+  document.getElementById('scopeAllBtn').addEventListener('click', () => { state.countScope = 'all'; document.getElementById('scopeAllBtn').className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium'; document.getElementById('scopePageBtn').className = 'px-2 py-0.5 rounded text-slate-400 hover:text-slate-200'; renderStatsAndBom(); });
 
   document.getElementById('calCancelBtn').addEventListener('click', () => { els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex'); });
-  document.getElementById('calSaveBtn').addEventListener('click', () => {
-    const px = Number(els.calModal.dataset.px || 0), meters = Number(els.calMetersInput.value || 0);
-    if (px > 0 && meters > 0) { pushUndo(); state.scales[state.currentPage] = px / meters; renderStatsAndBom(); renderOverlay(); renderInspector(); }
-    els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex'); setTool('select');
-  });
+  document.getElementById('calSaveBtn').addEventListener('click', () => { const px = Number(els.calModal.dataset.px || 0), meters = Number(els.calMetersInput.value || 0); if (px > 0 && meters > 0) { pushUndo(); state.scales[state.currentPage] = px / meters; renderStatsAndBom(); renderOverlay(); renderInspector(); } els.calModal.classList.add('hidden'); els.calModal.classList.remove('flex'); setTool('select'); });
 
-  function downloadFile(name, blob) {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+  function downloadFile(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 
-  document.getElementById('exportJsonBtn').addEventListener('click', () => {
-    const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity }, null, 2);
-    downloadFile('elektroplan.json', new Blob([payload], { type: 'application/json' })); state.dirty = false;
-  });
-
-  document.getElementById('copyBomMdBtn').addEventListener('click', async () => {
-    const md = buildBomMarkdown(state.countScope);
-    try { await navigator.clipboard.writeText(md); showToast('Stückliste (Markdown) kopiert'); }
-    catch (_) { downloadFile('elektroplan-stueckliste.md', new Blob([md], { type: 'text/markdown;charset=utf-8' })); showToast('Markdown heruntergeladen'); }
-  });
-
-  document.getElementById('exportBomMdBtn').addEventListener('click', () => {
-    downloadFile(`elektroplan-s${state.currentPage}-stueckliste.md`, new Blob([buildBomMarkdown(state.countScope)], { type: 'text/markdown;charset=utf-8' }));
-  });
-
-  document.getElementById('exportBomJsonBtn').addEventListener('click', () => {
-    downloadFile(`elektroplan-s${state.currentPage}-bom.json`, new Blob([JSON.stringify(getBomData(state.countScope), null, 2)], { type: 'application/json' }));
-  });
+  document.getElementById('exportJsonBtn').addEventListener('click', () => { downloadFile('elektroplan.json', new Blob([JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, symbolScale: state.symbolScale, pdfOpacity: state.pdfOpacity }, null, 2)], { type: 'application/json' })); state.dirty = false; });
+  document.getElementById('copyBomMdBtn').addEventListener('click', async () => { const md = buildBomMarkdown(state.countScope); try { await navigator.clipboard.writeText(md); showToast('Stückliste (Markdown) kopiert'); } catch (_) { downloadFile('elektroplan-stueckliste.md', new Blob([md], { type: 'text/markdown;charset=utf-8' })); showToast('Markdown heruntergeladen'); } });
+  document.getElementById('exportBomMdBtn').addEventListener('click', () => downloadFile(`elektroplan-s${state.currentPage}-stueckliste.md`, new Blob([buildBomMarkdown(state.countScope)], { type: 'text/markdown;charset=utf-8' })));
+  document.getElementById('exportBomJsonBtn').addEventListener('click', () => downloadFile(`elektroplan-s${state.currentPage}-bom.json`, new Blob([JSON.stringify(getBomData(state.countScope), null, 2)], { type: 'application/json' })));
 
   document.getElementById('jsonInput').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
-    pushUndo();
+    const f = e.target.files[0]; if (!f) return; pushUndo();
     const data = JSON.parse(await f.text());
     state.symbols = data.symbols || []; state.cables = data.cables || []; state.scales = data.scales || {};
     if (typeof data.symbolScale === 'number') applySymbolScale(data.symbolScale);
@@ -1088,163 +850,73 @@
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
     const rows = ['Typ;Kategorie;Seite;Bezeichnung;Laenge_m_netto;Laenge_m_mit_Reserve'];
     state.symbols.forEach(s => { const def = getSymbolDef(s.type); rows.push(`Symbol;${def.cat};${s.page};${s.label || def.name};;`); });
-    state.cables.forEach(c => {
-      const m = pxToMeters(polylinePxLength(c.points), c.page);
-      rows.push(`Trasse;${c.type};${c.page};${c.label || c.type};${m != null ? m.toFixed(2) : ''};${m != null ? (m * state.reserveFactor).toFixed(2) : ''}`);
-    });
+    state.cables.forEach(c => { const m = pxToMeters(polylinePxLength(c.points), c.page); rows.push(`Trasse;${c.type};${c.page};${c.label || c.type};${m != null ? m.toFixed(2) : ''};${m != null ? (m * state.reserveFactor).toFixed(2) : ''}`); });
     downloadFile('elektroplan-stueckliste.csv', new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   });
 
   async function buildCompositeCanvas(maxDim = 3000) {
     const scale = Math.min(1, maxDim / Math.max(state.pageWidth, state.pageHeight));
     const outW = Math.max(1, Math.round(state.pageWidth * scale)), outH = Math.max(1, Math.round(state.pageHeight * scale));
-    const out = document.createElement('canvas'); out.width = outW; out.height = outH;
-    const ctx = out.getContext('2d');
+    const out = document.createElement('canvas'); out.width = outW; out.height = outH; const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, outW, outH);
     ctx.save(); ctx.globalAlpha = state.pdfOpacity; ctx.drawImage(els.pdfCanvas, 0, 0, outW, outH); ctx.restore();
-    const svgData = new XMLSerializer().serializeToString(els.overlaySvg);
-    const img = new Image();
-    const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const svgData = new XMLSerializer().serializeToString(els.overlaySvg), img = new Image(), blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' }), url = URL.createObjectURL(blob);
     return new Promise(resolve => { img.onload = () => { ctx.drawImage(img, 0, 0, outW, outH); URL.revokeObjectURL(url); resolve(out); }; img.src = url; });
   }
 
-  document.getElementById('exportPngBtn').addEventListener('click', async () => {
-    const c = await buildCompositeCanvas(4000);
-    c.toBlob(b => b && downloadFile(`elektroplan-s${state.currentPage}.png`, b));
-  });
+  document.getElementById('exportPngBtn').addEventListener('click', async () => { const c = await buildCompositeCanvas(4000); c.toBlob(b => b && downloadFile(`elektroplan-s${state.currentPage}.png`, b)); });
 
   function renderPdfBomPages(pdf, scope) {
-    const bom = getBomData(scope);
-    const reservePct = bom.reservePct;
-    const scopeText = scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt';
-    const scaleText = bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert';
-
+    const bom = getBomData(scope), reservePct = bom.reservePct, scopeText = scope === 'page' ? `Seite ${state.currentPage}` : 'Gesamtprojekt', scaleText = bom.scalePxPerMeter ? `${bom.scalePxPerMeter.toFixed(1)} px/m` : 'nicht kalibriert';
     pdf.addPage('a4', 'p');
-    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight();
-    const margin = 36, contentW = pageW - margin * 2;
+    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), margin = 36, contentW = pageW - margin * 2;
     let y = margin, pageNum = 1;
-
-    const drawFooter = () => {
-      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(100, 116, 139);
-      pdf.text(`Elektroplan-Editor (EN 60617) · ${scopeText}`, margin, pageH - 18);
-      pdf.text(`Stückliste Seite ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' });
-    };
-    const ensureSpace = (needed = 24) => {
-      if (y + needed > pageH - margin - 14) { drawFooter(); pdf.addPage('a4', 'p'); pageNum += 1; y = margin; }
-    };
-    const drawSectionTitle = (title) => {
-      ensureSpace(34); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(15, 23, 42);
-      pdf.text(title, margin, y); y += 14;
-    };
+    const drawFooter = () => { pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(100, 116, 139); pdf.text(`Elektroplan-Editor (EN 60617) · ${scopeText}`, margin, pageH - 18); pdf.text(`Stückliste Seite ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' }); };
+    const ensureSpace = (needed = 24) => { if (y + needed > pageH - margin - 14) { drawFooter(); pdf.addPage('a4', 'p'); pageNum += 1; y = margin; } };
+    const drawSectionTitle = (title) => { ensureSpace(34); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(15, 23, 42); pdf.text(title, margin, y); y += 14; };
     const drawTable = (columns, rows, totalsRow = null) => {
       const lineH = 11.5, padY = 4;
-      const drawHeader = () => {
-        ensureSpace(24);
-        pdf.setFillColor(241, 245, 249); pdf.rect(margin, y - 11, contentW, 18, 'F');
-        pdf.setDrawColor(203, 213, 225); pdf.line(margin, y + 7, margin + contentW, y + 7);
-        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42);
-        columns.forEach(col => {
-          const x = col.align === 'right' ? col.x + col.w : col.x;
-          pdf.text(col.label, x, y, col.align === 'right' ? { align: 'right' } : undefined);
-        });
-        y += 16;
-      };
-      drawHeader();
-      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(30, 41, 59);
+      const drawHeader = () => { ensureSpace(24); pdf.setFillColor(241, 245, 249); pdf.rect(margin, y - 11, contentW, 18, 'F'); pdf.setDrawColor(203, 213, 225); pdf.line(margin, y + 7, margin + contentW, y + 7); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42); columns.forEach(col => pdf.text(col.label, col.align === 'right' ? col.x + col.w : col.x, y, col.align === 'right' ? { align: 'right' } : undefined)); y += 16; };
+      drawHeader(); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(30, 41, 59);
       if (!rows.length) { pdf.setTextColor(100, 116, 139); pdf.text('Keine Einträge vorhanden.', margin, y); y += 20; return; }
       rows.forEach((row, idx) => {
-        const wrappedCells = columns.map((col, i) => pdf.splitTextToSize(String(row[i] ?? ''), Math.max(20, col.w - 4)));
-        const rowH = Math.max(...wrappedCells.map(l => l.length), 1) * lineH + padY;
+        const wrapped = columns.map((col, i) => pdf.splitTextToSize(String(row[i] ?? ''), Math.max(20, col.w - 4)));
+        const rowH = Math.max(...wrapped.map(l => l.length), 1) * lineH + padY;
         if (y + rowH > pageH - margin - 14) { drawFooter(); pdf.addPage('a4', 'p'); pageNum += 1; y = margin; drawHeader(); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(30, 41, 59); }
         if (idx % 2 === 1) { pdf.setFillColor(248, 250, 252); pdf.rect(margin, y - 9.5, contentW, rowH, 'F'); }
-        columns.forEach((col, i) => {
-          const x = col.align === 'right' ? col.x + col.w : col.x;
-          wrappedCells[i].forEach((line, lIdx) => pdf.text(line, x, y + lIdx * lineH, col.align === 'right' ? { align: 'right' } : undefined));
-        });
-        pdf.setDrawColor(226, 232, 240); pdf.line(margin, y + rowH - 5, margin + contentW, y + rowH - 5);
-        y += rowH;
+        columns.forEach((col, i) => wrapped[i].forEach((line, lIdx) => pdf.text(line, col.align === 'right' ? col.x + col.w : col.x, y + lIdx * lineH, col.align === 'right' ? { align: 'right' } : undefined)));
+        pdf.setDrawColor(226, 232, 240); pdf.line(margin, y + rowH - 5, margin + contentW, y + rowH - 5); y += rowH;
       });
-      if (totalsRow) {
-        ensureSpace(22); pdf.setFillColor(239, 246, 255); pdf.rect(margin, y - 10, contentW, 18, 'F');
-        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42);
-        columns.forEach((col, i) => {
-          const val = totalsRow[i]; if (val == null || val === '') return;
-          const x = col.align === 'right' ? col.x + col.w : col.x;
-          pdf.text(String(val), x, y + 1, col.align === 'right' ? { align: 'right' } : undefined);
-        });
-        y += 22;
-      } else { y += 12; }
+      if (totalsRow) { ensureSpace(22); pdf.setFillColor(239, 246, 255); pdf.rect(margin, y - 10, contentW, 18, 'F'); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(15, 23, 42); columns.forEach((col, i) => { if (totalsRow[i]) pdf.text(String(totalsRow[i]), col.align === 'right' ? col.x + col.w : col.x, y + 1, col.align === 'right' ? { align: 'right' } : undefined); }); y += 22; } else y += 12;
     };
 
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14.5); pdf.setTextColor(15, 23, 42);
-    pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y); y += 15;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14.5); pdf.setTextColor(15, 23, 42); pdf.text('Stückliste & Trassenaufstellung – Elektroplan', margin, y); y += 15;
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(71, 85, 105);
     const metaLines = pdf.splitTextToSize(`Umfang: ${scopeText}  |  Maßstab: ${scaleText}  |  Reserve: +${reservePct}%  |  Stand: ${new Date().toLocaleDateString('de-AT')}`, contentW);
     pdf.text(metaLines, margin, y); y += metaLines.length * 12 + 12;
 
     drawSectionTitle('1. Symbole / Schalter / Geräte');
-    const symCols = [
-      { label: 'Code', x: margin, w: 54, align: 'left' },
-      { label: 'Bezeichnung', x: margin + 58, w: 222, align: 'left' },
-      { label: 'Kategorie', x: margin + 284, w: 165, align: 'left' },
-      { label: 'Anzahl', x: margin + 453, w: contentW - 453, align: 'right' },
-    ];
-    drawTable(symCols, bom.symbols.map(item => [item.code, item.name, item.cat, `${item.count}x`]), ['', 'Summe Symbole', '', `${bom.symbols.reduce((a, b) => a + b.count, 0)} Stk.`]);
+    drawTable([{ label: 'Code', x: margin, w: 54, align: 'left' }, { label: 'Bezeichnung', x: margin + 58, w: 222, align: 'left' }, { label: 'Kategorie', x: margin + 284, w: 165, align: 'left' }, { label: 'Anzahl', x: margin + 453, w: contentW - 453, align: 'right' }], bom.symbols.map(item => [item.code, item.name, item.cat, `${item.count}x`]), ['', 'Summe Symbole', '', `${bom.symbols.reduce((a, b) => a + b.count, 0)} Stk.`]);
 
     drawSectionTitle('2. Leitungen / Trassen (Summen)');
-    const cabCols = [
-      { label: 'Leitungstyp', x: margin, w: 196, align: 'left' },
-      { label: 'Anzahl', x: margin + 200, w: 56, align: 'right' },
-      { label: 'Netto', x: margin + 266, w: 116, align: 'right' },
-      { label: `Mit +${reservePct}%`, x: margin + 394, w: contentW - 394, align: 'right' },
-    ];
     let cabCountSum = 0, cabNetSum = 0, cabResSum = 0, cabHasM = false;
-    const cabRows = bom.cables.map(item => {
-      cabCountSum += item.count;
-      if (item.hasM) { cabHasM = true; cabNetSum += item.m; cabResSum += item.m * state.reserveFactor; }
-      return [item.type, `${item.count}x`, item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`, item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '–'];
-    });
-    drawTable(cabCols, cabRows, cabRows.length ? ['Gesamt Trassen', `${cabCountSum}x`, cabHasM ? `${cabNetSum.toFixed(2)} m` : '–', cabHasM ? `${cabResSum.toFixed(2)} m` : '–'] : null);
+    const cabRows = bom.cables.map(item => { cabCountSum += item.count; if (item.hasM) { cabHasM = true; cabNetSum += item.m; cabResSum += item.m * state.reserveFactor; } return [item.type, `${item.count}x`, item.hasM ? `${item.m.toFixed(2)} m` : `${Math.round(item.px)} px`, item.hasM ? `${(item.m * state.reserveFactor).toFixed(2)} m` : '–']; });
+    drawTable([{ label: 'Leitungstyp', x: margin, w: 196, align: 'left' }, { label: 'Anzahl', x: margin + 200, w: 56, align: 'right' }, { label: 'Netto', x: margin + 266, w: 116, align: 'right' }, { label: `Mit +${reservePct}%`, x: margin + 394, w: contentW - 394, align: 'right' }], cabRows, cabRows.length ? ['Gesamt Trassen', `${cabCountSum}x`, cabHasM ? `${cabNetSum.toFixed(2)} m` : '–', cabHasM ? `${cabResSum.toFixed(2)} m` : '–'] : null);
 
     drawSectionTitle('3. Einzelne Trassen / Kreise');
-    const detCols = [
-      { label: 'S.', x: margin, w: 28, align: 'left' },
-      { label: 'Typ', x: margin + 32, w: 110, align: 'left' },
-      { label: 'Bezeichnung / Kreis', x: margin + 146, w: 179, align: 'left' },
-      { label: 'Netto', x: margin + 331, w: 92, align: 'right' },
-      { label: 'Reserve', x: margin + 429, w: contentW - 429, align: 'right' },
-    ];
-    drawTable(detCols, bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res]));
+    drawTable([{ label: 'S.', x: margin, w: 28, align: 'left' }, { label: 'Typ', x: margin + 32, w: 110, align: 'left' }, { label: 'Bezeichnung / Kreis', x: margin + 146, w: 179, align: 'left' }, { label: 'Netto', x: margin + 331, w: 92, align: 'right' }, { label: 'Reserve', x: margin + 429, w: contentW - 429, align: 'right' }], bom.cableDetails.map(d => [d.page, d.type, d.label, d.net, d.res]));
     drawFooter();
   }
 
   document.getElementById('exportPdfBtn').addEventListener('click', async () => {
-    const c = await buildCompositeCanvas(3000);
-    const { jsPDF } = window.jspdf;
+    const c = await buildCompositeCanvas(3000), { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: c.width >= c.height ? 'l' : 'p', unit: 'px', format: [c.width, c.height], compress: true });
     pdf.addImage(c.toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, c.width, c.height, undefined, 'FAST');
-    renderPdfBomPages(pdf, state.countScope);
-    pdf.save(`elektroplan-s${state.currentPage}-stueckliste.pdf`);
+    renderPdfBomPages(pdf, state.countScope); pdf.save(`elektroplan-s${state.currentPage}-stueckliste.pdf`);
   });
 
-  window.addEventListener('beforeunload', e => {
-    saveDraft();
-    if (state.dirty || state.symbols.length > 0 || state.cables.length > 0 || Object.keys(state.scales).length > 0) { e.preventDefault(); e.returnValue = ''; }
-  });
-
-  document.getElementById('restoreDraftBtn').addEventListener('click', () => {
-    try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (!raw) return;
-      const draft = JSON.parse(raw);
-      state.symbols = draft.symbols || []; state.cables = draft.cables || []; state.scales = draft.scales || {};
-      if (typeof draft.symbolScale === 'number') applySymbolScale(draft.symbolScale);
-      if (typeof draft.reserveFactor === 'number') { state.reserveFactor = draft.reserveFactor; els.reserveSelect.value = String(draft.reserveFactor); }
-      if (typeof draft.pdfOpacity === 'number') applyPdfOpacity(draft.pdfOpacity);
-      state.dirty = true; els.draftBanner.classList.add('hidden'); renderAll();
-    } catch (_) {}
-  });
-
+  window.addEventListener('beforeunload', e => { saveDraft(); if (state.dirty || state.symbols.length || state.cables.length || Object.keys(state.scales).length) { e.preventDefault(); e.returnValue = ''; } });
+  document.getElementById('restoreDraftBtn').addEventListener('click', () => { try { const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (!raw) return; const d = JSON.parse(raw); state.symbols = d.symbols || []; state.cables = d.cables || []; state.scales = d.scales || {}; if (typeof d.symbolScale === 'number') applySymbolScale(d.symbolScale); if (typeof d.reserveFactor === 'number') { state.reserveFactor = d.reserveFactor; els.reserveSelect.value = String(d.reserveFactor); } if (typeof d.pdfOpacity === 'number') applyPdfOpacity(d.pdfOpacity); state.dirty = true; els.draftBanner.classList.add('hidden'); renderAll(); } catch (_) {} });
   document.getElementById('discardDraftBtn').addEventListener('click', () => { try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {} els.draftBanner.classList.add('hidden'); });
 
   window.addEventListener('keydown', e => {
@@ -1253,16 +925,11 @@
     if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
     if (e.key === 'Escape') { state.draftCable = null; state.draftCal = null; els.finishCableBtn.classList.add('hidden'); renderOverlay(); }
     if (e.key === 'Enter' && state.tool === 'cable' && state.draftCable) commitDraftCable();
-    if (e.key.toLowerCase() === 'v') setTool('select'); if (e.key.toLowerCase() === 'p') setTool('place');
-    if (e.key.toLowerCase() === 'l') setTool('cable'); if (e.key.toLowerCase() === 'm') setTool('calibrate'); if (e.key.toLowerCase() === 'h') setTool('pan');
+    if (e.key.toLowerCase() === 'v') setTool('select'); if (e.key.toLowerCase() === 'p') setTool('place'); if (e.key.toLowerCase() === 'l') setTool('cable'); if (e.key.toLowerCase() === 'm') setTool('calibrate'); if (e.key.toLowerCase() === 'h') setTool('pan');
   });
 
-  drawDemoPlan();
-  updateUndoRedoButtons();
-  try {
-    const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (rawDraft) { const parsed = JSON.parse(rawDraft); if (parsed.symbols?.length || parsed.cables?.length) els.draftBanner.classList.remove('hidden'); }
-  } catch (_) {}
+  drawDemoPlan(); updateUndoRedoButtons();
+  try { const raw = localStorage.getItem(DRAFT_STORAGE_KEY); if (raw) { const p = JSON.parse(raw); if (p.symbols?.length || p.cables?.length) els.draftBanner.classList.remove('hidden'); } } catch (_) {}
 })();
 </script>
 </body>
