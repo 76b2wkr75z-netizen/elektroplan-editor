@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elektroplan-Editor (EN 60617)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #0f172a;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    .cad-grid-bg {
+      background-color: #1e293b;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+    }
+    .symbol-item.selected-symbol {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .plan-symbol-group {
+      cursor: grab;
+    }
+    .plan-symbol-group:active {
+      cursor: grabbing;
+    }
+    .plan-symbol-group.is-selected .selection-ring {
+      opacity: 1;
+    }
+    .selection-ring {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- TOP TOOLBAR -->
+  <header class="h-12 bg-slate-900 border-b border-slate-700/80 px-3 flex items-center justify-between gap-2 shrink-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-mono text-xs font-bold">
+        ⚡
+      </div>
+      <div class="leading-tight truncate">
+        <div class="text-sm font-semibold text-white tracking-tight truncate">Elektroplan-Editor</div>
+        <div class="text-[10px] text-slate-400 font-mono hidden sm:block">EN 60617 · ÖVE/ÖNORM</div>
+      </div>
+
+      <!-- PDF Upload & Demo -->
+      <div class="flex items-center gap-1.5 ml-2">
+        <label class="px-2.5 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium cursor-pointer transition flex items-center gap-1.5">
+          <span>PDF laden</span>
+          <input id="pdfInput" type="file" accept="application/pdf" class="hidden" />
+        </label>
+        <button id="demoPlanBtn" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 text-xs font-medium transition" title="Demo-Grundriss laden">
+          Demo-Plan
+        </button>
+      </div>
+
+      <!-- Page Controls -->
+      <div id="pageControls" class="hidden items-center gap-1 ml-1 bg-slate-800/90 border border-slate-700 rounded-md px-1.5 py-0.5 text-xs">
+        <button id="prevPageBtn" class="px-1.5 py-0.5 hover:bg-slate-700 rounded text-slate-200" title="Vorherige Seite">‹</button>
+        <span id="pageInfo" class="font-mono text-[11px] px-1 text-slate-300">1 / 1</span>
+        <button id="nextPageBtn" class="px-1.5 py-0.5 hover:bg-slate-700 rounded text-slate-200" title="Nächste Seite">›</button>
+      </div>
+    </div>
+
+    <!-- Center Tools -->
+    <div class="flex items-center gap-1 bg-slate-800/80 border border-slate-700/80 rounded-lg p-0.5">
+      <button data-tool="select" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40" title="Auswählen & Verschieben (V)">
+        Auswahl
+      </button>
+      <button data-tool="place" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-700" title="Symbol platzieren (P)">
+        Platzieren
+      </button>
+      <button data-tool="cable" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-700" title="Leitung / Kabeltrasse zeichnen (L)">
+        Trasse
+      </button>
+      <button data-tool="pan" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:bg-slate-700" title="Verschieben / Pan (Leertaste)">
+        Pan
+      </button>
+    </div>
+
+    <!-- Undo/Redo & Export -->
+    <div class="flex items-center gap-1.5">
+      <button id="undoBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40" title="Rückgängig (Strg+Z)">↶</button>
+      <button id="redoBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40" title="Wiederherstellen (Strg+Y)">↷</button>
+
+      <div class="h-5 w-px bg-slate-700 mx-0.5 hidden md:block"></div>
+
+      <label class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer hidden md:inline-flex items-center" title="Projekt JSON laden">
+        JSON ↑
+        <input id="jsonInput" type="file" accept="application/json" class="hidden" />
+      </label>
+      <button id="saveJsonBtn" class="px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 hidden md:inline-flex" title="Projekt als JSON speichern">
+        JSON ↓
+      </button>
+      <button id="exportPngBtn" class="px-2.5 py-1.5 rounded-md bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-medium transition">
+        PNG
+      </button>
+      <button id="exportPdfBtn" class="px-2.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+        PDF
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR: SYMBOL LIBRARY -->
+    <aside class="w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-20">
+      <div class="p-3 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Symbolbibliothek</h2>
+          <span class="text-[10px] font-mono text-slate-400">EN 60617</span>
+        </div>
+        <input
+          id="symbolSearch"
+          type="text"
+          placeholder="Symbol suchen (z. B. Schuko, LAN, KNX)..."
+          class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400"
+        />
+        <div id="categoryTabs" class="flex flex-wrap gap-1"></div>
+      </div>
+
+      <div id="symbolList" class="flex-1 overflow-y-auto custom-scroll p-2.5 grid grid-cols-2 gap-2 content-start"></div>
+    </aside>
+
+    <!-- CENTER CANVAS -->
+    <main id="viewport" class="flex-1 relative cad-grid-bg overflow-hidden">
+      <!-- Drop overlay -->
+      <div id="dropOverlay" class="hidden absolute inset-0 bg-sky-950/80 border-2 border-dashed border-sky-400 z-50 flex flex-col items-center justify-center pointer-events-none">
+        <div class="text-lg font-semibold text-sky-200">PDF-Grundriss hier ablegen</div>
+        <div class="text-xs text-sky-300/80 mt-1">Unterstützt mehrseitige PDF-Dateien</div>
+      </div>
+
+      <!-- Floating Zoom / Snap Bar -->
+      <div class="absolute top-3 left-3 z-20 flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg px-2 py-1 shadow-lg">
+        <button id="zoomOutBtn" class="w-6 h-6 rounded hover:bg-slate-800 text-slate-200 text-sm font-mono" title="Verkleinern">−</button>
+        <span id="zoomLabel" class="font-mono text-xs text-slate-200 w-12 text-center">100%</span>
+        <button id="zoomInBtn" class="w-6 h-6 rounded hover:bg-slate-800 text-slate-200 text-sm font-mono" title="Vergrößern">+</button>
+        <button id="fitBtn" class="px-2 py-0.5 rounded hover:bg-slate-800 text-[11px] text-slate-300" title="Einpassen">Fit</button>
+        <div class="h-4 w-px bg-slate-700 mx-1"></div>
+        <button id="snapToggleBtn" class="px-2 py-0.5 rounded text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-400/40" title="Raster-Einrasten">
+          Snap: AN
+        </button>
+      </div>
+
+      <!-- Cable drawing helper bar -->
+      <div id="cableBar" class="hidden absolute top-3 right-3 z-20 flex items-center gap-2 bg-slate-900/95 border border-amber-400/50 rounded-lg px-3 py-1.5 shadow-lg text-xs">
+        <span class="text-amber-300 font-medium">Trasse zeichnen</span>
+        <select id="cableTypeSelect" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-slate-100">
+          <option value="NYM-J 3x1,5|#ef4444|solid">NYM-J 3x1,5 (Netz)</option>
+          <option value="NYM-J 5x2,5|#dc2626|solid">NYM-J 5x2,5 (Kraft/Wallbox)</option>
+          <option value="CAT7 Duplex|#0ea5e9|dashed">CAT7 Duplex (LAN)</option>
+          <option value="KNX Bus|#22c55e|dotted">KNX / Busleitung</option>
+        </select>
+        <button id="finishCableBtn" class="px-2 py-0.5 rounded bg-emerald-600 text-white font-medium">Fertig</button>
+        <button id="cancelCableBtn" class="px-2 py-0.5 rounded bg-slate-700 text-slate-200">Abbrechen</button>
+      </div>
+
+      <!-- Toast Message -->
+      <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-slate-900 border border-sky-400/50 text-sky-200 text-xs font-medium shadow-xl"></div>
+
+      <!-- Stage Container -->
+      <div id="stageWrapper" class="w-full h-full flex items-center justify-center">
+        <div id="stage" class="relative shadow-2xl bg-white" style="transform-origin: 0 0;">
+          <canvas id="pdfCanvas" class="block"></canvas>
+          <svg id="planSvg" class="absolute inset-0 w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="svgSnapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="0.7" fill="rgba(14,165,233,0.28)" />
+              </pattern>
+            </defs>
+            <g id="snapOverlay" style="display:none;">
+              <rect width="100%" height="100%" fill="url(#svgSnapGrid)" pointer-events="none" />
+            </g>
+            <g id="cablesLayer"></g>
+            <g id="cableDraftLayer"></g>
+            <g id="symbolsLayer"></g>
+          </svg>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: PROPERTIES, LAYERS & LEGEND -->
+    <aside class="w-80 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 z-20">
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-800 text-xs font-medium">
+        <button data-tab="props" class="panel-tab py-2.5 text-sky-300 border-b-2 border-sky-400 bg-slate-800/40">Eigenschaften</button>
+        <button data-tab="layers" class="panel-tab py-2.5 text-slate-400 hover:text-slate-200">Layer</button>
+        <button data-tab="legend" class="panel-tab py-2.5 text-slate-400 hover:text-slate-200">Legende</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-4">
+        <!-- PROPERTIES TAB -->
+        <div id="tab-props" class="space-y-3">
+          <div id="noSelectionMsg" class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/60 rounded-lg p-3 leading-relaxed">
+            Kein Element ausgewählt. Wähle ein Symbol aus der Bibliothek und klicke auf den Plan, oder klicke ein bestehendes Element an.
+          </div>
+
+          <div id="propsForm" class="hidden space-y-3">
+            <div class="flex items-center justify-between bg-slate-800/70 rounded-lg px-3 py-2 border border-slate-700/70">
+              <div>
+                <div id="propSymbolName" class="text-xs font-semibold text-white"></div>
+                <div id="propSymbolCode" class="text-[10px] font-mono text-sky-300"></div>
+              </div>
+              <div id="propPreviewSvg" class="w-9 h-9 bg-white rounded p-1 text-slate-900"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">ID / Bezeichnung</label>
+                <input id="propId" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="SD-01" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Stromkreis</label>
+                <input id="propCircuit" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="F1 / Loxone-I3" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Montagehöhe (m)</label>
+                <input id="propHeight" type="text" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white font-mono" placeholder="0,30 m" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Skalierung</label>
+                <input id="propScale" type="range" min="0.5" max="2.5" step="0.1" value="1" class="w-full accent-sky-400 mt-1.5" />
+                <div id="propScaleVal" class="text-[10px] font-mono text-slate-400 text-right">1.0x</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] text-slate-400">Drehung (°)</label>
+                <span id="propRotVal" class="text-[10px] font-mono text-sky-300">0°</span>
+              </div>
+              <input id="propRot" type="range" min="0" max="355" step="5" value="0" class="w-full accent-sky-400" />
+              <div class="grid grid-cols-4 gap-1 mt-1.5">
+                <button data-rot-step="-90" class="rot-step py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono">-90°</button>
+                <button data-rot-step="-45" class="rot-step py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono">-45°</button>
+                <button data-rot-step="45" class="rot-step py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono">+45°</button>
+                <button data-rot-step="90" class="rot-step py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono">+90°</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Notiz</label>
+              <textarea id="propNote" rows="2" class="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white" placeholder="z. B. IP44, Schalterdose tief"></textarea>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="propShowLabel" type="checkbox" checked class="accent-sky-400 rounded" />
+              Beschriftung anzeigen
+            </label>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="duplicateBtn" class="py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-200">Duplizieren</button>
+              <button id="deleteBtn" class="py-1.5 rounded-md bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-xs font-medium text-rose-300">Löschen</button>
+            </div>
+          </div>
+
+          <!-- Shortcuts info -->
+          <div class="border-t border-slate-800 pt-3 text-[11px] text-slate-400 space-y-1">
+            <div class="font-semibold text-slate-300 mb-1">Tastenkürzel</div>
+            <div class="flex justify-between"><span>Drehen</span><kbd class="font-mono text-slate-300">R</kbd></div>
+            <div class="flex justify-between"><span>Löschen</span><kbd class="font-mono text-slate-300">Entf</kbd></div>
+            <div class="flex justify-between"><span>Duplizieren</span><kbd class="font-mono text-slate-300">Strg+D</kbd></div>
+            <div class="flex justify-between"><span>Undo / Redo</span><kbd class="font-mono text-slate-300">Strg+Z / Y</kbd></div>
+            <div class="flex justify-between"><span>Panning</span><kbd class="font-mono text-slate-300">Leertaste + Ziehen</kbd></div>
+          </div>
+        </div>
+
+        <!-- LAYERS TAB -->
+        <div id="tab-layers" class="hidden space-y-3 text-xs">
+          <div class="bg-slate-800/60 border border-slate-700/70 rounded-lg p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-slate-200">PDF-Deckkraft</span>
+              <span id="pdfOpacityVal" class="font-mono text-sky-300">100%</span>
+            </div>
+            <input id="pdfOpacity" type="range" min="0.1" max="1" step="0.05" value="1" class="w-full accent-sky-400" />
+          </div>
+
+          <label class="flex items-center justify-between bg-slate-800/60 border border-slate-700/70 rounded-lg p-3 cursor-pointer">
+            <span class="text-slate-200">Symbole anzeigen</span>
+            <input id="layerSymbols" type="checkbox" checked class="accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between bg-slate-800/60 border border-slate-700/70 rounded-lg p-3 cursor-pointer">
+            <span class="text-slate-200">Leitungstrassen anzeigen</span>
+            <input id="layerCables" type="checkbox" checked class="accent-sky-400" />
+          </label>
+
+          <label class="flex items-center justify-between bg-slate-800/60 border border-slate-700/70 rounded-lg p-3 cursor-pointer">
+            <span class="text-slate-200">Beschriftungen anzeigen</span>
+            <input id="layerLabels" type="checkbox" checked class="accent-sky-400" />
+          </label>
+
+          <button id="clearAllBtn" class="w-full py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-700/50 text-rose-300 font-medium">
+            Alle Symbole & Trassen löschen
+          </button>
+        </div>
+
+        <!-- LEGEND TAB -->
+        <div id="tab-legend" class="hidden space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200">Automatische Stückliste</span>
+            <span id="legendTotal" class="font-mono text-sky-300">0 Stk.</span>
+          </div>
+          <div id="legendList" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 1. NORM-SYMBOLBIBLIOTHEK (ANGELEHNT AN EN 60617 / ÖVE-ÖNORM)
+    // =========================================================================
+    const SYMBOL_CATEGORIES = [
+      'Alle',
+      'Steckdosen',
+      'Schalter & Taster',
+      'Licht & Auslässe',
+      'Netzwerk & Smart Home',
+      'Sicherheit & Verteilung',
+    ];
+
+    const SYMBOLS = [
+      // Steckdosen
+      {
+        id: 'schuko', name: 'Schuko-Steckdose', code: '60617-S01', category: 'Steckdosen', prefix: 'SD', height: '0,30 m',
+        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="30" stroke="currentColor" stroke-width="2.2"/>'
+      },
+      {
+        id: 'doppel_sd', name: 'Doppelsteckdose', code: '60617-S02', category: 'Steckdosen', prefix: 'SD', height: '0,30 m',
+        svg: '<circle cx="15" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="27" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2"/><line x1="15" y1="12" x2="27" y2="12" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'cee_16', name: 'CEE 16A / 32A', code: '60617-S05', category: 'Steckdosen', prefix: 'CEE', height: '1,20 m',
+        svg: '<polygon points="10,12 30,12 20,30" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="18" r="2.2" fill="currentColor"/>'
+      },
+      {
+        id: 'sd_geschaltet', name: 'Steckdose geschaltet', code: '60617-S03', category: 'Steckdosen', prefix: 'SDS', height: '0,30 m',
+        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="20" y1="20" x2="34" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="11" y1="9" x2="29" y2="31" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'boden_sd', name: 'Bodensteckdose', code: '60617-S06', category: 'Steckdosen', prefix: 'BSD', height: '0,00 m',
+        svg: '<rect x="9" y="10" width="22" height="20" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="2"/>'
+      },
+
+      // Schalter & Taster
+      {
+        id: 'aus_schalter', name: 'Ausschalter (1-polig)', code: '60617-07-02', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
+        svg: '<circle cx="14" cy="24" r="4" fill="currentColor"/><line x1="14" y1="24" x2="30" y2="11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'
+      },
+      {
+        id: 'serien_schalter', name: 'Serienschalter', code: '60617-07-04', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
+        svg: '<circle cx="13" cy="25" r="3.5" fill="currentColor"/><line x1="13" y1="25" x2="25" y2="10" stroke="currentColor" stroke-width="2.2"/><line x1="13" y1="25" x2="33" y2="18" stroke="currentColor" stroke-width="2.2"/>'
+      },
+      {
+        id: 'wechsel_schalter', name: 'Wechselschalter', code: '60617-07-05', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
+        svg: '<circle cx="12" cy="20" r="3.5" fill="currentColor"/><line x1="12" y1="20" x2="31" y2="11" stroke="currentColor" stroke-width="2.2"/><circle cx="31" cy="29" r="3" fill="none" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'kreuz_schalter', name: 'Kreuzschalter', code: '60617-07-06', category: 'Schalter & Taster', prefix: 'SW', height: '1,05 m',
+        svg: '<line x1="10" y1="10" x2="30" y2="30" stroke="currentColor" stroke-width="2.2"/><line x1="30" y1="10" x2="10" y2="30" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>'
+      },
+      {
+        id: 'taster', name: 'Taster', code: '60617-07-11', category: 'Schalter & Taster', prefix: 'T', height: '1,05 m',
+        svg: '<circle cx="13" cy="24" r="3.5" fill="currentColor"/><line x1="13" y1="24" x2="28" y2="12" stroke="currentColor" stroke-width="2.2"/><path d="M18 11 L24 17" stroke="currentColor" stroke-width="1.8"/>'
+      },
+      {
+        id: 'jalousie_taster', name: 'Jalousietaster', code: '60617-07-14', category: 'Schalter & Taster', prefix: 'JT', height: '1,05 m',
+        svg: '<rect x="9" y="9" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 13 L15 19 H25 Z" fill="currentColor"/><path d="M20 27 L15 21 H25 Z" fill="currentColor"/>'
+      },
+      {
+        id: 'praesenz_melder', name: 'Präsenz-/Bewegungsmelder', code: '60617-07-21', category: 'Schalter & Taster', prefix: 'BM', height: '2,20 m',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 20 Q20 10 27 20" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="24" r="2.5" fill="currentColor"/>'
+      },
+
+      // Licht & Auslässe
+      {
+        id: 'decken_auslass', name: 'Deckenauslass', code: '60617-11-01', category: 'Licht & Auslässe', prefix: 'L', height: '2,50 m',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="12" x2="28" y2="28" stroke="currentColor" stroke-width="2.2"/><line x1="28" y1="12" x2="12" y2="28" stroke="currentColor" stroke-width="2.2"/>'
+      },
+      {
+        id: 'wand_leuchte', name: 'Wandleuchte', code: '60617-11-03', category: 'Licht & Auslässe', prefix: 'WL', height: '1,80 m',
+        svg: '<line x1="9" y1="20" x2="17" y2="20" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="20" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="18" y1="14" x2="30" y2="26" stroke="currentColor" stroke-width="1.8"/>'
+      },
+      {
+        id: 'einbau_spot', name: 'Einbauspot', code: '60617-11-05', category: 'Licht & Auslässe', prefix: 'SP', height: '2,50 m',
+        svg: '<circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/>'
+      },
+      {
+        id: 'led_band', name: 'LED-Band / Lichtleiste', code: '60617-11-08', category: 'Licht & Auslässe', prefix: 'LED', height: '2,40 m',
+        svg: '<rect x="6" y="15" width="28" height="10" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="15" x2="28" y2="25" stroke="currentColor" stroke-width="1.8"/>'
+      },
+      {
+        id: 'aussen_leuchte', name: 'Außenleuchte', code: '60617-11-10', category: 'Licht & Auslässe', prefix: 'AL', height: '2,20 m',
+        svg: '<circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="12" x2="28" y2="28" stroke="currentColor" stroke-width="2"/><line x1="28" y1="12" x2="12" y2="28" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="currentColor"/>'
+      },
+
+      // Netzwerk & Smart Home
+      {
+        id: 'lan_doppeldose', name: 'LAN / RJ45 Doppeldose', code: '60617-10-02', category: 'Netzwerk & Smart Home', prefix: 'LAN', height: '0,30 m',
+        svg: '<polygon points="20,8 33,20 20,32 7,20" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="9" font-family="monospace" fill="currentColor">LAN</text>'
+      },
+      {
+        id: 'sat_koax', name: 'SAT / Koax-Dose', code: '60617-10-05', category: 'Netzwerk & Smart Home', prefix: 'SAT', height: '0,30 m',
+        svg: '<polygon points="20,8 33,20 20,32 7,20" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/>'
+      },
+      {
+        id: 'lautsprecher', name: 'Lautsprecher', code: '60617-09-01', category: 'Netzwerk & Smart Home', prefix: 'LS', height: '2,10 m',
+        svg: '<polygon points="10,15 18,15 27,9 27,31 18,25 10,25" fill="none" stroke="currentColor" stroke-width="2.2"/>'
+      },
+      {
+        id: 'knx_taster', name: 'KNX / Loxone Taster', code: '60617-SH-01', category: 'Netzwerk & Smart Home', prefix: 'SH', height: '1,05 m',
+        svg: '<rect x="9" y="9" width="22" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">KNX</text>'
+      },
+      {
+        id: 'tuer_sprechanlage', name: 'Türsprechanlage', code: '60617-SH-04', category: 'Netzwerk & Smart Home', prefix: 'TSA', height: '1,45 m',
+        svg: '<rect x="10" y="8" width="20" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="15" r="3" fill="currentColor"/><line x1="15" y1="23" x2="25" y2="23" stroke="currentColor" stroke-width="2"/><line x1="15" y1="27" x2="25" y2="27" stroke="currentColor" stroke-width="2"/>'
+      },
+
+      // Sicherheit & Verteilung
+      {
+        id: 'rauchmelder', name: 'Rauchwarnmelder', code: '60617-SI-01', category: 'Sicherheit & Verteilung', prefix: 'RWM', height: 'Decke',
+        svg: '<circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 8 V12 M20 28 V32 M8 20 H12 M28 20 H32" stroke="currentColor" stroke-width="1.8"/>'
+      },
+      {
+        id: 'unterverteilung', name: 'Unterverteilung / Zählerkasten', code: '60617-05-01', category: 'Sicherheit & Verteilung', prefix: 'UV', height: '1,50 m',
+        svg: '<rect x="8" y="8" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4"/><line x1="8" y1="32" x2="32" y2="8" stroke="currentColor" stroke-width="2"/>'
+      },
+      {
+        id: 'fi_ls_hinweis', name: 'FI/LS-Hinweis', code: '60617-07-30', category: 'Sicherheit & Verteilung', prefix: 'RCD', height: 'Info',
+        svg: '<rect x="7" y="11" width="26" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" font-size="8.5" font-weight="bold" font-family="monospace" fill="currentColor">FI/LS</text>'
+      },
+      {
+        id: 'wallbox', name: 'E-Auto Wallbox', code: '60617-EV-01', category: 'Sicherheit & Verteilung', prefix: 'WB', height: '1,20 m',
+        svg: '<rect x="9" y="8" width="22" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="20" y="23.5" text-anchor="middle" font-size="9.5" font-weight="bold" font-family="monospace" fill="currentColor">EV</text>'
+      },
+    ];
+
+    // =========================================================================
+    // 2. APP STATE & HISTORY
+    // =========================================================================
+    const state = {
+      activeCategory: 'Alle',
+      searchQuery: '',
+      selectedSymbolId: 'schuko',
+      tool: 'select', // select | place | cable | pan
+      snapEnabled: true,
+      snapSize: 20,
+
+      // PDF & Stage
+      pdfDoc: null,
+      currentPage: 1,
+      totalPages: 1,
+      baseWidth: 1122,
+      baseHeight: 794,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      isDemoPlan: false,
+
+      // Layers
+      pdfOpacity: 1,
+      showSymbols: true,
+      showCables: true,
+      showLabels: true,
+
+      // Items
+      items: [], // { uid, symbolId, x, y, rotation, scale, label, circuit, height, note, showLabel }
+      cables: [], // { id, points: [{x,y}], type, color, dash }
+      draftCable: null,
+
+      selectedUid: null,
+      history: [],
+      historyIndex: -1,
+    };
+
+    // DOM refs
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    const planSvg = document.getElementById('planSvg');
+    const symbolsLayer = document.getElementById('symbolsLayer');
+    const cablesLayer = document.getElementById('cablesLayer');
+    const cableDraftLayer = document.getElementById('cableDraftLayer');
+    const snapOverlay = document.getElementById('snapOverlay');
+    const stage = document.getElementById('stage');
+    const viewport = document.getElementById('viewport');
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function pushHistory() {
+      const snapshot = JSON.stringify({ items: state.items, cables: state.cables });
+      if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+      }
+      state.history.push(snapshot);
+      if (state.history.length > 60) state.history.shift();
+      state.historyIndex = state.history.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (state.historyIndex <= 0) return;
+      state.historyIndex--;
+      const snap = JSON.parse(state.history[state.historyIndex]);
+      state.items = snap.items;
+      state.cables = snap.cables;
+      state.selectedUid = null;
+      renderAll();
+      updateUndoRedoButtons();
+    }
+
+    function redo() {
+      if (state.historyIndex >= state.history.length - 1) return;
+      state.historyIndex++;
+      const snap = JSON.parse(state.history[state.historyIndex]);
+      state.items = snap.items;
+      state.cables = snap.cables;
+      state.selectedUid = null;
+      renderAll();
+      updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('undoBtn').disabled = state.historyIndex <= 0;
+      document.getElementById('redoBtn').disabled = state.historyIndex >= state.history.length - 1;
+    }
+
+    // =========================================================================
+    // 3. PDF.JS & DEMO GRUNDRISS
+    // =========================================================================
+    async function loadPdfFile(file) {
+      if (!file || !window.pdfjsLib) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: buffer });
+        state.pdfDoc = await loadingTask.promise;
+        state.totalPages = state.pdfDoc.numPages;
+        state.currentPage = 1;
+        state.isDemoPlan = false;
+        document.getElementById('pageControls').classList.toggle('hidden', state.totalPages <= 1);
+        document.getElementById('pageControls').classList.toggle('flex', state.totalPages > 1);
+        await renderPdfPage(1);
+        fitToScreen();
+        showToast(`PDF geladen (${state.totalPages} Seite${state.totalPages > 1 ? 'n' : ''})`);
+      } catch (err) {
+        console.error(err);
+        showToast('Fehler beim Laden des PDFs.');
+      }
+    }
+
+    async function renderPdfPage(pageNum) {
+      if (!state.pdfDoc) return;
+      const page = await state.pdfDoc.getPage(pageNum);
+      const scale = 2.0; // Hohe DPI/Scale
+      const viewportObj = page.getViewport({ scale });
+      pdfCanvas.width = viewportObj.width;
+      pdfCanvas.height = viewportObj.height;
+      state.baseWidth = viewportObj.width;
+      state.baseHeight = viewportObj.height;
+
+      stage.style.width = `${state.baseWidth}px`;
+      stage.style.height = `${state.baseHeight}px`;
+      planSvg.setAttribute('viewBox', `0 0 ${state.baseWidth} ${state.baseHeight}`);
+
+      const ctx = pdfCanvas.getContext('2d');
+      ctx.globalAlpha = state.pdfOpacity;
+      await page.render({ canvasContext: ctx, viewport: viewportObj }).promise;
+      document.getElementById('pageInfo').textContent = `${pageNum} / ${state.totalPages}`;
+    }
+
+    function loadDemoPlan() {
+      state.pdfDoc = null;
+      state.isDemoPlan = true;
+      document.getElementById('pageControls').classList.add('hidden');
+      state.baseWidth = 1200;
+      state.baseHeight = 820;
+      pdfCanvas.width = state.baseWidth;
+      pdfCanvas.height = state.baseHeight;
+      stage.style.width = `${state.baseWidth}px`;
+      stage.style.height = `${state.baseHeight}px`;
+      planSvg.setAttribute('viewBox', `0 0 ${state.baseWidth} ${state.baseHeight}`);
+
+      const ctx = pdfCanvas.getContext('2d');
+      ctx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      ctx.save();
+      ctx.globalAlpha = state.pdfOpacity;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+
+      // Außenwände & Raumaufteilung
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(80, 70, 1040, 680);
+
+      // Innenwände
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(560, 70); ctx.lineTo(560, 420);
+      ctx.moveTo(80, 420); ctx.lineTo(360, 420);
+      ctx.moveTo(460, 420); ctx.lineTo(740, 420);
+      ctx.moveTo(840, 420); ctx.lineTo(1120, 420);
+      ctx.moveTo(740, 420); ctx.lineTo(740, 750);
+      ctx.stroke();
+
+      // Raumbezeichnungen
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText('WOHNEN / ESSEN (38,4 m²)', 130, 125);
+      ctx.fillText('KÜCHE (14,2 m²)', 600, 125);
+      ctx.fillText('SCHLAFEN (18,6 m²)', 130, 470);
+      ctx.fillText('BAD / WC (8,5 m²)', 780, 470);
+      ctx.restore();
+
+      fitToScreen();
+      showToast('Demo-Grundriss geladen');
+    }
+
+    function applyStageTransform() {
+      stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      document.getElementById('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
+      pdfCanvas.style.opacity = state.pdfOpacity;
+    }
+
+    function fitToScreen() {
+      const rect = viewport.getBoundingClientRect();
+      const pad = 48;
+      const scaleX = (rect.width - pad) / state.baseWidth;
+      const scaleY = (rect.height - pad) / state.baseHeight;
+      state.zoom = Math.max(0.2, Math.min(2.5, Math.min(scaleX, scaleY)));
+      state.panX = (rect.width - state.baseWidth * state.zoom) / 2;
+      state.panY = (rect.height - state.baseHeight * state.zoom) / 2;
+      applyStageTransform();
+    }
+
+    function clientToStage(clientX, clientY) {
+      const rect = stage.getBoundingClientRect();
+      let x = (clientX - rect.left) / state.zoom;
+      let y = (clientY - rect.top) / state.zoom;
+      if (state.snapEnabled) {
+        x = Math.round(x / state.snapSize) * state.snapSize;
+        y = Math.round(y / state.snapSize) * state.snapSize;
+      }
+      return { x, y };
+    }
+
+    // =========================================================================
+    // 4. SYMBOLBIBLIOTHEK UI
+    // =========================================================================
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      container.innerHTML = '';
+      SYMBOL_CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        const active = state.activeCategory === cat;
+        btn.className = `px-2 py-0.5 rounded text-[10px] font-medium transition ${
+          active
+            ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50'
+            : 'bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent'
+        }`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          state.activeCategory = cat;
+          renderCategoryTabs();
+          renderSymbolList();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSymbolList() {
+      const container = document.getElementById('symbolList');
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = SYMBOLS.filter(s => {
+        const matchCat = state.activeCategory === 'Alle' || s.category === state.activeCategory;
+        const matchQ = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.prefix.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      container.innerHTML = '';
+      filtered.forEach(sym => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.draggable = true;
+        card.className = `symbol-item flex flex-col items-center p-2 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 text-center transition ${
+          state.selectedSymbolId === sym.id ? 'selected-symbol' : ''
+        }`;
+        card.innerHTML = `
+          <svg viewBox="0 0 40 40" class="w-9 h-9 text-sky-200 mb-1">${sym.svg}</svg>
+          <span class="text-[11px] font-medium text-slate-200 leading-tight line-clamp-2">${sym.name}</span>
+          <span class="text-[9px] font-mono text-slate-400 mt-0.5">${sym.prefix}</span>
+        `;
+        card.addEventListener('click', () => {
+          state.selectedSymbolId = sym.id;
+          setTool('place');
+          renderSymbolList();
+          showToast(`${sym.name} zum Platzieren gewählt`);
+        });
+        card.addEventListener('dragstart', e => {
+          e.dataTransfer.setData('text/symbol-id', sym.id);
+        });
+        container.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 5. PLATZIEREN, BEARBEITEN & RENDERN
+    // =========================================================================
+    function getNextLabel(prefix) {
+      const existing = state.items
+        .map(i => i.label)
+        .filter(l => l && l.startsWith(prefix + '-'))
+        .map(l => parseInt(l.split('-')[1], 10))
+        .filter(n => !isNaN(n));
+      const next = existing.length ? Math.max(...existing) + 1 : 1;
+      return `${prefix}-${String(next).padStart(2, '0')}`;
+    }
+
+    function addSymbolAt(symbolId, x, y) {
+      const sym = SYMBOLS.find(s => s.id === symbolId) || SYMBOLS[0];
+      const item = {
+        uid: 'sym_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        symbolId: sym.id,
+        x,
+        y,
+        rotation: 0,
+        scale: 1,
+        label: getNextLabel(sym.prefix),
+        circuit: 'F1',
+        height: sym.height,
+        note: '',
+        showLabel: true,
+      };
+      state.items.push(item);
+      state.selectedUid = item.uid;
+      pushHistory();
+      renderAll();
+      syncPropsPanel();
+    }
+
+    function renderCables() {
+      cablesLayer.style.display = state.showCables ? '' : 'none';
+      cablesLayer.innerHTML = '';
+
+      state.cables.forEach(c => {
+        if (!c.points || c.points.length < 2) return;
+        const pts = c.points.map(p => `${p.x},${p.y}`).join(' ');
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', pts);
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', c.color || '#ef4444');
+        poly.setAttribute('stroke-width', '3');
+        poly.setAttribute('stroke-linecap', 'round');
+        poly.setAttribute('stroke-linejoin', 'round');
+        if (c.dash === 'dashed') poly.setAttribute('stroke-dasharray', '10 6');
+        if (c.dash === 'dotted') poly.setAttribute('stroke-dasharray', '3 6');
+        cablesLayer.appendChild(poly);
+      });
+
+      // Draft cable
+      cableDraftLayer.innerHTML = '';
+      if (state.draftCable && state.draftCable.points.length > 0) {
+        const pts = state.draftCable.points.map(p => `${p.x},${p.y}`).join(' ');
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', pts);
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', state.draftCable.color || '#f59e0b');
+        poly.setAttribute('stroke-width', '3');
+        poly.setAttribute('stroke-dasharray', '6 4');
+        cableDraftLayer.appendChild(poly);
+      }
+    }
+
+    function renderSymbols() {
+      symbolsLayer.style.display = state.showSymbols ? '' : 'none';
+      symbolsLayer.innerHTML = '';
+
+      state.items.forEach(item => {
+        const sym = SYMBOLS.find(s => s.id === item.symbolId);
+        if (!sym) return;
+        const isSel = item.uid === state.selectedUid;
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', `plan-symbol-group ${isSel ? 'is-selected' : ''}`);
+        g.setAttribute('transform', `translate(${item.x}, ${item.y})`);
+        g.dataset.uid = item.uid;
+
+        // Selection ring
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('class', 'selection-ring');
+        ring.setAttribute('r', 26 * item.scale);
+        ring.setAttribute('fill', 'rgba(14, 165, 233, 0.14)');
+        ring.setAttribute('stroke', '#0284c7');
+        ring.setAttribute('stroke-width', '2');
+        ring.setAttribute('stroke-dasharray', '5 3');
+        g.appendChild(ring);
+
+        // Rotated symbol body
+        const body = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        body.setAttribute('transform', `rotate(${item.rotation}) scale(${item.scale}) translate(-20, -20)`);
+        body.setAttribute('color', '#0f172a');
+        body.innerHTML = `<rect x="0" y="0" width="40" height="40" fill="rgba(255,255,255,0.85)" rx="4"/>${sym.svg}`;
+        g.appendChild(body);
+
+        // Label
+        if (state.showLabels && item.showLabel && (item.label || item.circuit)) {
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', 0);
+          text.setAttribute('y', 28 * item.scale + 12);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('font-size', '12');
+          text.setAttribute('font-weight', '600');
+          text.setAttribute('font-family', 'JetBrains Mono, monospace');
+          text.setAttribute('fill', '#0f172a');
+          text.setAttribute('stroke', '#ffffff');
+          text.setAttribute('stroke-width', '3.5');
+          text.setAttribute('paint-order', 'stroke');
+          text.textContent = `${item.label}${item.circuit ? ` (${item.circuit})` : ''}`;
+          g.appendChild(text);
+        }
+
+        // Drag start on symbol
+        g.addEventListener('mousedown', e => {
+          if (state.tool === 'pan' || e.button !== 0) return;
+          e.stopPropagation();
+          state.selectedUid = item.uid;
+          syncPropsPanel();
+          renderSymbols();
+
+          const startPt = clientToStage(e.clientX, e.clientY);
+          const origX = item.x;
+          const origY = item.y;
+          let moved = false;
+
+          const onMove = ev => {
+            const cur = clientToStage(ev.clientX, ev.clientY);
+            item.x = origX + (cur.x - startPt.x);
+            item.y = origY + (cur.y - startPt.y);
+            moved = true;
+            g.setAttribute('transform', `translate(${item.x}, ${item.y})`);
+          };
+
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            if (moved) pushHistory();
+          };
+
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+
+        symbolsLayer.appendChild(g);
+      });
+    }
+
+    function renderLegend() {
+      const list = document.getElementById('legendList');
+      const counts = {};
+      state.items.forEach(item => {
+        counts[item.symbolId] = (counts[item.symbolId] || 0) + 1;
+      });
+
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const total = state.items.length;
+      document.getElementById('legendTotal').textContent = `${total} Stk.`;
+
+      if (!entries.length) {
+        list.innerHTML = '<div class="text-slate-400 bg-slate-800/50 rounded-lg p-3">Noch keine Symbole platziert.</div>';
+        return;
+      }
+
+      list.innerHTML = entries.map(([symId, count]) => {
+        const sym = SYMBOLS.find(s => s.id === symId);
+        if (!sym) return '';
+        return `
+          <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-lg px-2.5 py-1.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <svg viewBox="0 0 40 40" class="w-6 h-6 bg-white rounded text-slate-900 shrink-0">${sym.svg}</svg>
+              <div class="truncate">
+                <div class="text-slate-200 font-medium truncate">${sym.name}</div>
+                <div class="text-[10px] font-mono text-slate-400">${sym.code}</div>
+              </div>
+            </div>
+            <span class="font-mono text-sky-300 font-semibold ml-2">${count}×</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      snapOverlay.style.display = state.snapEnabled ? '' : 'none';
+      renderCables();
+      renderSymbols();
+      renderLegend();
+    }
+
+    // =========================================================================
+    // 6. PROPERTIES PANEL SYNC
+    // =========================================================================
+    function syncPropsPanel() {
+      const item = state.items.find(i => i.uid === state.selectedUid);
+      const noSel = document.getElementById('noSelectionMsg');
+      const form = document.getElementById('propsForm');
+
+      if (!item) {
+        noSel.classList.remove('hidden');
+        form.classList.add('hidden');
+        return;
+      }
+
+      const sym = SYMBOLS.find(s => s.id === item.symbolId);
+      noSel.classList.add('hidden');
+      form.classList.remove('hidden');
+
+      document.getElementById('propSymbolName').textContent = sym ? sym.name : item.symbolId;
+      document.getElementById('propSymbolCode').textContent = sym ? sym.code : '';
+      document.getElementById('propPreviewSvg').innerHTML = sym ? `<svg viewBox="0 0 40 40" class="w-full h-full">${sym.svg}</svg>` : '';
+
+      document.getElementById('propId').value = item.label || '';
+      document.getElementById('propCircuit').value = item.circuit || '';
+      document.getElementById('propHeight').value = item.height || '';
+      document.getElementById('propScale').value = item.scale || 1;
+      document.getElementById('propScaleVal').textContent = `${Number(item.scale).toFixed(1)}x`;
+      document.getElementById('propRot').value = item.rotation || 0;
+      document.getElementById('propRotVal').textContent = `${item.rotation || 0}°`;
+      document.getElementById('propNote').value = item.note || '';
+      document.getElementById('propShowLabel').checked = item.showLabel !== false;
+    }
+
+    function bindPropsEvents() {
+      const bindInput = (id, fn) => {
+        document.getElementById(id).addEventListener('input', e => {
+          const item = state.items.find(i => i.uid === state.selectedUid);
+          if (!item) return;
+          fn(item, e.target);
+          renderAll();
+        });
+        document.getElementById(id).addEventListener('change', () => pushHistory());
+      };
+
+      bindInput('propId', (item, el) => { item.label = el.value; });
+      bindInput('propCircuit', (item, el) => { item.circuit = el.value; });
+      bindInput('propHeight', (item, el) => { item.height = el.value; });
+      bindInput('propNote', (item, el) => { item.note = el.value; });
+      bindInput('propScale', (item, el) => {
+        item.scale = parseFloat(el.value);
+        document.getElementById('propScaleVal').textContent = `${item.scale.toFixed(1)}x`;
+      });
+      bindInput('propRot', (item, el) => {
+        item.rotation = parseInt(el.value, 10) % 360;
+        document.getElementById('propRotVal').textContent = `${item.rotation}°`;
+      });
+
+      document.getElementById('propShowLabel').addEventListener('change', e => {
+        const item = state.items.find(i => i.uid === state.selectedUid);
+        if (!item) return;
+        item.showLabel = e.target.checked;
+        renderAll();
+        pushHistory();
+      });
+
+      document.querySelectorAll('.rot-step').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.uid === state.selectedUid);
+          if (!item) return;
+          const delta = parseInt(btn.dataset.rotStep, 10);
+          item.rotation = (item.rotation + delta + 360) % 360;
+          syncPropsPanel();
+          renderAll();
+          pushHistory();
+        });
+      });
+
+      document.getElementById('duplicateBtn').addEventListener('click', duplicateSelected);
+      document.getElementById('deleteBtn').addEventListener('click', deleteSelected);
+    }
+
+    function duplicateSelected() {
+      const item = state.items.find(i => i.uid === state.selectedUid);
+      if (!item) return;
+      const copy = {
+        ...item,
+        uid: 'sym_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        x: item.x + 30,
+        y: item.y + 30,
+      };
+      state.items.push(copy);
+      state.selectedUid = copy.uid;
+      renderAll();
+      syncPropsPanel();
+      pushHistory();
+    }
+
+    function deleteSelected() {
+      if (!state.selectedUid) return;
+      state.items = state.items.filter(i => i.uid !== state.selectedUid);
+      state.selectedUid = null;
+      renderAll();
+      syncPropsPanel();
+      pushHistory();
+    }
+
+    // =========================================================================
+    // 7. TOOLS, PAN, ZOOM & DRAG/DROP
+    // =========================================================================
+    function setTool(tool) {
+      state.tool = tool;
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const active = btn.dataset.tool === tool;
+        btn.className = `tool-btn px-2.5 py-1 rounded-md text-xs font-medium transition ${
+          active
+            ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+            : 'text-slate-300 hover:bg-slate-700 border border-transparent'
+        }`;
+      });
+      document.getElementById('cableBar').classList.toggle('hidden', tool !== 'cable');
+      document.getElementById('cableBar').classList.toggle('flex', tool === 'cable');
+      if (tool !== 'cable') {
+        state.draftCable = null;
+        renderCables();
+      }
+    }
+
+    let spacePan = false;
+    let isPanning = false;
+    let panStart = { x: 0, y: 0 };
+
+    viewport.addEventListener('mousedown', e => {
+      if (e.button === 1 || state.tool === 'pan' || spacePan) {
+        isPanning = true;
+        panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+        viewport.style.cursor = 'grabbing';
+        return;
+      }
+
+      if (e.button !== 0) return;
+      const pt = clientToStage(e.clientX, e.clientY);
+
+      if (state.tool === 'place') {
+        addSymbolAt(state.selectedSymbolId, pt.x, pt.y);
+      } else if (state.tool === 'cable') {
+        const [name, color, dash] = document.getElementById('cableTypeSelect').value.split('|');
+        if (!state.draftCable) {
+          state.draftCable = { id: 'cab_' + Date.now(), name, color, dash, points: [pt] };
+        } else {
+          state.draftCable.points.push(pt);
+        }
+        renderCables();
+      } else {
+        state.selectedUid = null;
+        syncPropsPanel();
+        renderSymbols();
+      }
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (isPanning) {
+        state.panX = e.clientX - panStart.x;
+        state.panY = e.clientY - panStart.y;
+        applyStageTransform();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isPanning = false;
+      viewport.style.cursor = '';
+    });
+
+    viewport.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      const rect = viewport.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const newZoom = Math.max(0.2, Math.min(3.5, state.zoom * factor));
+      state.panX = mx - (mx - state.panX) * (newZoom / state.zoom);
+      state.panY = my - (my - state.panY) * (newZoom / state.zoom);
+      state.zoom = newZoom;
+      applyStageTransform();
+    }, { passive: false });
+
+    // Drag & drop symbol from sidebar OR PDF file
+    viewport.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (e.dataTransfer.types.includes('Files')) {
+        document.getElementById('dropOverlay').classList.remove('hidden');
+      }
+    });
+
+    viewport.addEventListener('dragleave', () => {
+      document.getElementById('dropOverlay').classList.add('hidden');
+    });
+
+    viewport.addEventListener('drop', e => {
+      e.preventDefault();
+      document.getElementById('dropOverlay').classList.add('hidden');
+
+      const symId = e.dataTransfer.getData('text/symbol-id');
+      if (symId) {
+        const pt = clientToStage(e.clientX, e.clientY);
+        addSymbolAt(symId, pt.x, pt.y);
+        return;
+      }
+
+      const file = e.dataTransfer.files?.[0];
+      if (file && file.type === 'application/pdf') {
+        loadPdfFile(file);
+      }
+    });
+
+    // =========================================================================
+    // 8. EXPORT & JSON
+    // =========================================================================
+    async function buildExportCanvas() {
+      const out = document.createElement('canvas');
+      out.width = state.baseWidth;
+      out.height = state.baseHeight;
+      const ctx = out.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.save();
+      ctx.globalAlpha = state.pdfOpacity;
+      ctx.drawImage(pdfCanvas, 0, 0, out.width, out.height);
+      ctx.restore();
+
+      // Serialize SVG layers into image
+      const prevSel = state.selectedUid;
+      state.selectedUid = null;
+      renderSymbols();
+
+      const svgClone = planSvg.cloneNode(true);
+      svgClone.querySelector('#snapOverlay')?.remove();
+      const xml = new XMLSerializer().serializeToString(svgClone);
+      const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+
+      await new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, out.width, out.height);
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        img.src = url;
+      });
+
+      state.selectedUid = prevSel;
+      renderSymbols();
+      return out;
+    }
+
+    async function exportPng() {
+      const canvas = await buildExportCanvas();
+      const a = document.createElement('a');
+      a.download = 'elektroplan.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('PNG exportiert');
+    }
+
+    async function exportPdf() {
+      if (!window.jspdf) {
+        showToast('jsPDF nicht verfügbar');
+        return;
+      }
+      const canvas = await buildExportCanvas();
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+
+      pdf.setFontSize(14);
+      pdf.text('Elektroplan (EN 60617)', 12, 14);
+
+      const ratio = Math.min((pageW - 24) / canvas.width, (pageH - 46) / canvas.height);
+      const imgW = canvas.width * ratio;
+      const imgH = canvas.height * ratio;
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 12, 20, imgW, imgH);
+
+      // Legende auf Seite 2
+      pdf.addPage();
+      pdf.setFontSize(14);
+      pdf.text('Stückliste / Legende', 14, 18);
+      const counts = {};
+      state.items.forEach(i => { counts[i.symbolId] = (counts[i.symbolId] || 0) + 1; });
+      let y = 30;
+      pdf.setFontSize(10);
+      Object.entries(counts).forEach(([symId, count]) => {
+        const sym = SYMBOLS.find(s => s.id === symId);
+        pdf.text(`${sym ? sym.name : symId} (${sym ? sym.code : ''}): ${count} Stk.`, 14, y);
+        y += 7;
+      });
+
+      pdf.save('elektroplan.pdf');
+      showToast('PDF mit Legende exportiert');
+    }
+
+    function saveJson() {
+      const data = JSON.stringify({
+        version: 1,
+        baseWidth: state.baseWidth,
+        baseHeight: state.baseHeight,
+        items: state.items,
+        cables: state.cables,
+        layers: {
+          pdfOpacity: state.pdfOpacity,
+          showSymbols: state.showSymbols,
+          showCables: state.showCables,
+          showLabels: state.showLabels,
+        },
+      }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.download = 'elektroplan-projekt.json';
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      showToast('Projekt als JSON gespeichert');
+    }
+
+    function loadJson(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          state.items = data.items || [];
+          state.cables = data.cables || [];
+          if (data.layers) {
+            state.pdfOpacity = data.layers.pdfOpacity ?? 1;
+            state.showSymbols = data.layers.showSymbols ?? true;
+            state.showCables = data.layers.showCables ?? true;
+            state.showLabels = data.layers.showLabels ?? true;
+          }
+          state.selectedUid = null;
+          renderAll();
+          syncPropsPanel();
+          pushHistory();
+          showToast('Projekt geladen');
+        } catch {
+          showToast('Ungültige JSON-Datei');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 9. INIT & EVENTS
+    // =========================================================================
+    document.getElementById('pdfInput').addEventListener('change', e => {
+      if (e.target.files?.[0]) loadPdfFile(e.target.files[0]);
+    });
+    document.getElementById('demoPlanBtn').addEventListener('click', loadDemoPlan);
+    document.getElementById('prevPageBtn').addEventListener('click', async () => {
+      if (state.currentPage > 1) { state.currentPage--; await renderPdfPage(state.currentPage); }
+    });
+    document.getElementById('nextPageBtn').addEventListener('click', async () => {
+      if (state.currentPage < state.totalPages) { state.currentPage++; await renderPdfPage(state.currentPage); }
+    });
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTool(btn.dataset.tool));
+    });
+
+    document.getElementById('symbolSearch').addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      renderSymbolList();
+    });
+
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      state.zoom = Math.min(3.5, state.zoom * 1.15);
+      applyStageTransform();
+    });
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      state.zoom = Math.max(0.2, state.zoom / 1.15);
+      applyStageTransform();
+    });
+    document.getElementById('fitBtn').addEventListener('click', fitToScreen);
+
+    document.getElementById('snapToggleBtn').addEventListener('click', e => {
+      state.snapEnabled = !state.snapEnabled;
+      e.target.textContent = `Snap: ${state.snapEnabled ? 'AN' : 'AUS'}`;
+      renderAll();
+    });
+
+    document.getElementById('finishCableBtn').addEventListener('click', () => {
+      if (state.draftCable && state.draftCable.points.length >= 2) {
+        state.cables.push(state.draftCable);
+        pushHistory();
+      }
+      state.draftCable = null;
+      renderCables();
+    });
+    document.getElementById('cancelCableBtn').addEventListener('click', () => {
+      state.draftCable = null;
+      renderCables();
+    });
+
+    // Right sidebar tabs
+    document.querySelectorAll('.panel-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.panel-tab').forEach(t => {
+          t.className = 'panel-tab py-2.5 text-slate-400 hover:text-slate-200';
+        });
+        tab.className = 'panel-tab py-2.5 text-sky-300 border-b-2 border-sky-400 bg-slate-800/40';
+        ['props', 'layers', 'legend'].forEach(name => {
+          document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== tab.dataset.tab);
+        });
+        if (tab.dataset.tab === 'legend') renderLegend();
+      });
+    });
+
+    // Layers
+    document.getElementById('pdfOpacity').addEventListener('input', e => {
+      state.pdfOpacity = parseFloat(e.target.value);
+      document.getElementById('pdfOpacityVal').textContent = `${Math.round(state.pdfOpacity * 100)}%`;
+      applyStageTransform();
+    });
+    document.getElementById('layerSymbols').addEventListener('change', e => { state.showSymbols = e.target.checked; renderSymbols(); });
+    document.getElementById('layerCables').addEventListener('change', e => { state.showCables = e.target.checked; renderCables(); });
+    document.getElementById('layerLabels').addEventListener('change', e => { state.showLabels = e.target.checked; renderSymbols(); });
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      state.items = [];
+      state.cables = [];
+      state.selectedUid = null;
+      renderAll();
+      syncPropsPanel();
+      pushHistory();
+      showToast('Plan geleert');
+    });
+
+    // Undo / Redo / Export
+    document.getElementById('undoBtn').addEventListener('click', undo);
+    document.getElementById('redoBtn').addEventListener('click', redo);
+    document.getElementById('saveJsonBtn').addEventListener('click', saveJson);
+    document.getElementById('jsonInput').addEventListener('change', e => {
+      if (e.target.files?.[0]) loadJson(e.target.files[0]);
+    });
+    document.getElementById('exportPngBtn').addEventListener('click', exportPng);
+    document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'Space') { spacePan = true; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); }
+      if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); }
+      if (e.key.toLowerCase() === 'r') {
+        const item = state.items.find(i => i.uid === state.selectedUid);
+        if (item) {
+          item.rotation = (item.rotation + 45) % 360;
+          syncPropsPanel();
+          renderSymbols();
+          pushHistory();
+        }
+      }
+      if (e.key.toLowerCase() === 'v') setTool('select');
+      if (e.key.toLowerCase() === 'p') setTool('place');
+      if (e.key.toLowerCase() === 'l') setTool('cable');
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.code === 'Space') spacePan = false;
+    });
+
+    // Boot
+    bindPropsEvents();
+    renderCategoryTabs();
+    renderSymbolList();
+    loadDemoPlan();
+    pushHistory();
+  </script>
+</body>
+</html>
