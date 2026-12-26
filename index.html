@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Elektroplan-Editor (EN 60617 · EFH)</title>
+  <title>Elektroplan-Editor (EN 60617 · EFH Lubach)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -124,6 +124,11 @@
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
+      <label class="flex items-center gap-1.5 text-slate-400" title="Transparenz / Deckkraft des unterlegten PDF-Plans">
+        PDF:
+        <input id="pdfOpacityRange" type="range" min="0" max="100" value="100" class="w-20 accent-sky-400 cursor-pointer" />
+        <span id="pdfOpacityLabel" class="font-mono text-slate-200 w-9 text-right">100%</span>
+      </label>
       <button id="orthoToggleBtn" class="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/15 text-sky-300 font-mono">90° Ortho: AN</button>
       <button id="finishCableBtn" class="hidden px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Trasse beenden</button>
       <label class="flex items-center gap-1 text-slate-400">
@@ -295,6 +300,7 @@
     activeCategory: 'Alle',
     selectedSymbolType: SYMBOLS[0].id,
     zoom: 1,
+    pdfOpacity: 1,
     orthoSnap: true,
     countScope: 'page',
     reserveFactor: 1.15,
@@ -321,6 +327,8 @@
     canvasWrapper: document.getElementById('canvasWrapper'),
     pdfCanvas: document.getElementById('pdfCanvas'),
     overlaySvg: document.getElementById('overlaySvg'),
+    pdfOpacityRange: document.getElementById('pdfOpacityRange'),
+    pdfOpacityLabel: document.getElementById('pdfOpacityLabel'),
     symbolList: document.getElementById('symbolList'),
     categoryTabs: document.getElementById('categoryTabs'),
     symbolSearch: document.getElementById('symbolSearch'),
@@ -348,6 +356,14 @@
 
   function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
   function getSymbolDef(type) { return SYMBOLS.find(s => s.id === type) || SYMBOLS[0]; }
+
+  function applyPdfOpacity(opacity) {
+    const clamped = Math.max(0, Math.min(1, Number(opacity)));
+    state.pdfOpacity = clamped;
+    els.pdfCanvas.style.opacity = String(clamped);
+    els.pdfOpacityRange.value = String(Math.round(clamped * 100));
+    els.pdfOpacityLabel.textContent = `${Math.round(clamped * 100)}%`;
+  }
 
   function pushUndo() {
     state.undoStack.push(JSON.stringify({ symbols: state.symbols, cables: state.cables, scales: state.scales }));
@@ -492,6 +508,7 @@
       ];
     }
 
+    applyPdfOpacity(state.pdfOpacity);
     applyZoom(state.zoom);
     renderAll();
   }
@@ -517,6 +534,7 @@
     const ctx = els.pdfCanvas.getContext('2d');
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     els.pageInfo.textContent = `${pageNum} / ${state.totalPages}`;
+    applyPdfOpacity(state.pdfOpacity);
     applyZoom(state.zoom);
     renderAll();
   }
@@ -1054,6 +1072,10 @@
   els.redoBtn.addEventListener('click', redo);
   els.symbolSearch.addEventListener('input', renderSymbolLibrary);
 
+  els.pdfOpacityRange.addEventListener('input', e => {
+    applyPdfOpacity(Number(e.target.value) / 100);
+  });
+
   els.orthoToggleBtn.addEventListener('click', () => {
     state.orthoSnap = !state.orthoSnap;
     els.orthoToggleBtn.textContent = `90° Ortho: ${state.orthoSnap ? 'AN' : 'AUS'}`;
@@ -1098,7 +1120,7 @@
   }
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => {
-    const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables }, null, 2);
+    const payload = JSON.stringify({ scales: state.scales, symbols: state.symbols, cables: state.cables, pdfOpacity: state.pdfOpacity }, null, 2);
     downloadFile('elektroplan-lubach.json', new Blob([payload], { type: 'application/json' }));
   });
 
@@ -1109,6 +1131,7 @@
     state.symbols = data.symbols || [];
     state.cables = data.cables || [];
     state.scales = data.scales || {};
+    if (typeof data.pdfOpacity === 'number') applyPdfOpacity(data.pdfOpacity);
     renderAll();
   });
 
@@ -1131,7 +1154,10 @@
     const out = document.createElement('canvas');
     out.width = state.pageWidth; out.height = state.pageHeight;
     const ctx = out.getContext('2d');
+    ctx.save();
+    ctx.globalAlpha = state.pdfOpacity;
     ctx.drawImage(els.pdfCanvas, 0, 0);
+    ctx.restore();
     const svgData = new XMLSerializer().serializeToString(els.overlaySvg);
     const img = new Image();
     const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
